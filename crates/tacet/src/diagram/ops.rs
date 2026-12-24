@@ -1,0 +1,304 @@
+// SPDX-FileCopyrightText: 2026 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use std::cell::RefCell;
+use std::hash::Hash;
+
+use fx_hash::FxMap;
+use smallvec::SmallVec;
+
+use super::build::{emptied, zip, Builder};
+use super::{folded, Diagram, Src, Var, View};
+
+type Spare<K> = RefCell<Vec<FxMap<K, u32>>>;
+type Pool<K> = std::thread::LocalKey<Spare<K>>;
+
+thread_local! {
+    static PAIRS: Spare<(u32, u32)> = const { RefCell::new(Vec::new()) };
+    static TRIPLES: Spare<(u32, u32, u32)> = const { RefCell::new(Vec::new()) };
+    static SINGLES: Spare<u32> = const { RefCell::new(Vec::new()) };
+}
+
+fn taken<K>(pool: &'static Pool<K>) -> FxMap<K, u32> {
+    pool.with(|spare| spare.borrow_mut().pop()).unwrap_or_default()
+}
+
+fn given<K: Eq + Hash>(pool: &'static Pool<K>, mut map: FxMap<K, u32>) {
+    emptied(&mut map);
+    pool.with(|spare| {
+        let mut spare = spare.borrow_mut();
+        if spare.len() < 8 {
+            spare.push(map);
+        }
+    });
+}
+
+pub(super) struct Seen(FxMap<(u32, u32), u32>);
+
+impl Seen {
+    pub(super) fn taken() -> Self {
+        Self(taken(&PAIRS))
+    }
+
+    pub(super) fn holds(&self, i: u32, j: u32) -> bool {
+        self.0.contains_key(&(i, j))
+    }
+
+    pub(super) fn add(&mut self, i: u32, j: u32) {
+        self.0.insert((i, j), 0);
+    }
+}
+
+impl Drop for Seen {
+    fn drop(&mut self) {
+        given(&PAIRS, std::mem::take(&mut self.0));
+    }
+}
+
+pub(super) fn first(a: Option<Var>, b: Option<Var>) -> Option<Var> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(if x <= y { x } else { y }),
+        (x, None) => x,
+        (None, y) => y,
+    }
+}
+
+pub(super) fn parted<T>(src: Src<'_, T>, at: u32, on: Var) -> Option<(&[i64], &[u32])> {
+    match src.node(at) {
+        View::Test { var, cuts, kids } if var == on => Some((cuts, kids)),
+        _ => None,
+    }
+}
+
+pub(super) fn map<T, U: Clone + Eq + Hash>(d: &Diagram<T>, f: &impl Fn(&T) -> U) -> Diagram<U> {
+    let src = d.src();
+    if let Src::Leaf(leaf) = src {
+        return Diagram::leaf(f(leaf));
+    }
+    let mut out = Builder::new();
+    let mut made: Vec<u32> = Vec::with_capacity(src.len() as usize);
+    for at in 0..src.len() {
+        let kid = match src.node(at) {
+            View::Leaf(leaf) => out.leaf(f(leaf)),
+            View::Test { var, cuts, kids } => {
+                let kids: SmallVec<[u32; 8]> = kids.iter().map(|&k| made[k as usize]).collect();
+                out.test(var, cuts, &kids)
+            }
+        };
+        made.push(kid);
+    }
+    out.finish(made[d.root() as usize])
+}
+
+pub(super) fn renamed<T: Clone + Eq + Hash>(d: &Diagram<T>, rename: &impl Fn(&str) -> String) -> Option<Diagram<T>> {
+    let mut names: Vec<Var> = d.sets().iter().map(|set| set.var).collect();
+    names.sort_unstable();
+    names.dedup();
+    let new: Vec<String> = names.iter().map(|var| rename(var.0)).collect();
+    if !new.is_sorted_by(|a, b| a < b) || new.iter().any(|name| name.bytes().any(|b| b.is_ascii_uppercase())) {
+        return None;
+    }
+    let new: Vec<Var> = new.iter().map(|name| folded(name)).collect();
+    let src = d.src();
+    let mut out = Builder::new();
+    let mut made: Vec<u32> = Vec::with_capacity(src.len() as usize);
+    for at in 0..src.len() {
+        let kid = match src.node(at) {
+            View::Leaf(leaf) => out.leaf(leaf.clone()),
+            View::Test { var, cuts, kids } => {
+                let kids: SmallVec<[u32; 8]> = kids.iter().map(|&k| made[k as usize]).collect();
+                out.test(new[names.binary_search(&var).expect("a variable it tests")], cuts, &kids)
+            }
+        };
+        made.push(kid);
+    }
+    Some(out.finish(made[d.root() as usize]))
+}
+
+pub(super) fn regions<T>(d: &Diagram<T>) -> Vec<(&T, Diagram<bool>)> {
+    let src = d.src();
+    if let Src::Leaf(leaf) = src {
+        return vec![(leaf, Diagram::always())];
+    }
+    let mut reach: Vec<SmallVec<[u32; 4]>> = Vec::with_capacity(src.len() as usize);
+    let (mut leaves, mut under): (Vec<&T>, Vec<Vec<u32>>) = (Vec::new(), Vec::new());
+    for at in 0..src.len() {
+        let met: SmallVec<[u32; 4]> = match src.node(at) {
+            View::Leaf(leaf) => {
+                leaves.push(leaf);
+                under.push(Vec::new());
+                [leaves.len() as u32 - 1].into_iter().collect()
+            }
+            View::Test { kids, .. } => {
+                let mut met: SmallVec<[u32; 4]> = kids.iter().flat_map(|&k| reach[k as usize].iter().copied()).collect();
+                met.sort_unstable();
+                met.dedup();
+                met
+            }
+        };
+        met.iter().for_each(|&id| under[id as usize].push(at));
+        reach.push(met);
+    }
+    let mut made = vec![0u32; src.len() as usize];
+    let root = d.root() as usize;
+    let mut out = Vec::with_capacity(leaves.len());
+    for ((id, nodes), leaf) in (0u32..).zip(&under).zip(leaves) {
+        let mut built = Builder::new();
+        let never = built.leaf(false);
+        for &at in nodes {
+            made[at as usize] = match src.node(at) {
+                View::Leaf(_) => built.leaf(true),
+                View::Test { var, cuts, kids } => {
+                    let kids: SmallVec<[u32; 8]> = kids.iter().map(|&k| if reach[k as usize].binary_search(&id).is_ok() { made[k as usize] } else { never }).collect();
+                    built.test(var, cuts, &kids)
+                }
+            };
+        }
+        out.push((leaf, built.finish(if reach[root].binary_search(&id).is_ok() { made[root] } else { never })));
+    }
+    out
+}
+
+pub(super) fn apply<A, B, C>(a: &Diagram<A>, b: &Diagram<B>, f: &impl Fn(&A, &B) -> C) -> Diagram<C>
+where
+    C: Clone + Eq + Hash,
+{
+    struct Apply<'a, A, B, C, F> {
+        a: Src<'a, A>,
+        b: Src<'a, B>,
+        f: &'a F,
+        out: Builder<C>,
+        done: FxMap<(u32, u32), u32>,
+    }
+    impl<A, B, C: Clone + Eq + Hash, F: Fn(&A, &B) -> C> Apply<'_, A, B, C, F> {
+        fn go(&mut self, i: u32, j: u32) -> u32 {
+            if let Some(&at) = self.done.get(&(i, j)) {
+                return at;
+            }
+            let (a, b) = (self.a, self.b);
+            let at = match (a.node(i), b.node(j)) {
+                (View::Leaf(x), View::Leaf(y)) => {
+                    let value = (self.f)(x, y);
+                    self.out.leaf(value)
+                }
+                _ => {
+                    let Some(on) = first(a.var(i), b.var(j)) else { unreachable!() };
+                    let own = ([i], [j]);
+                    let (ca, ka) = parted(a, i, on).unwrap_or((&[], &own.0));
+                    let (cb, kb) = parted(b, j, on).unwrap_or((&[], &own.1));
+                    let (cuts, pairs) = zip(ca, cb);
+                    let kids: SmallVec<[u32; 8]> = pairs.iter().map(|&(x, y)| self.go(ka[x], kb[y])).collect();
+                    self.out.test(on, &cuts, &kids)
+                }
+            };
+            self.done.insert((i, j), at);
+            at
+        }
+    }
+    if let (Some(x), Some(y)) = (a.constant(), b.constant()) {
+        return Diagram::leaf(f(x, y));
+    }
+    let mut run = Apply { a: a.src(), b: b.src(), f, out: Builder::new(), done: taken(&PAIRS) };
+    let root = run.go(a.root(), b.root());
+    given(&PAIRS, run.done);
+    run.out.finish(root)
+}
+
+pub(super) fn ite<C, T: Clone + Eq + Hash>(c: &Diagram<C>, side: &impl Fn(&C) -> bool, a: &Diagram<T>, b: &Diagram<T>) -> Diagram<T> {
+    struct Ite<'a, C, T, F> {
+        c: Src<'a, C>,
+        side: &'a F,
+        a: Src<'a, T>,
+        b: Src<'a, T>,
+        out: Builder<T>,
+        done: FxMap<(u32, u32, u32), u32>,
+        copied: [FxMap<u32, u32>; 2],
+    }
+    impl<C, T: Clone + Eq + Hash, F: Fn(&C) -> bool> Ite<'_, C, T, F> {
+        fn go(&mut self, i: u32, j: u32, k: u32) -> u32 {
+            let (c, a, b) = (self.c, self.a, self.b);
+            if let View::Leaf(x) = c.node(i) {
+                return match (self.side)(x) {
+                    true => self.out.copied(a, j, &mut self.copied[0]),
+                    false => self.out.copied(b, k, &mut self.copied[1]),
+                };
+            }
+            if let (View::Leaf(x), View::Leaf(y)) = (a.node(j), b.node(k)) {
+                if x == y {
+                    return self.out.leaf(x.clone());
+                }
+            }
+            if let Some(&at) = self.done.get(&(i, j, k)) {
+                return at;
+            }
+            let Some(on) = first(first(c.var(i), a.var(j)), b.var(k)) else { unreachable!() };
+            let own = ([i], [j], [k]);
+            let (cc, kc) = parted(c, i, on).unwrap_or((&[], &own.0));
+            let (ca, ka) = parted(a, j, on).unwrap_or((&[], &own.1));
+            let (cb, kb) = parted(b, k, on).unwrap_or((&[], &own.2));
+            let (cuts, triples) = zip3(cc, ca, cb);
+            let kids: SmallVec<[u32; 8]> = triples.iter().map(|&(x, y, z)| self.go(kc[x as usize], ka[y as usize], kb[z as usize])).collect();
+            let at = self.out.test(on, &cuts, &kids);
+            self.done.insert((i, j, k), at);
+            at
+        }
+    }
+    let mut run = Ite { c: c.src(), side, a: a.src(), b: b.src(), out: Builder::new(), done: taken(&TRIPLES), copied: [taken(&SINGLES), taken(&SINGLES)] };
+    let root = run.go(c.root(), a.root(), b.root());
+    let [x, y] = run.copied;
+    given(&TRIPLES, run.done);
+    given(&SINGLES, x);
+    given(&SINGLES, y);
+    run.out.finish(root)
+}
+
+type Zipped3 = (SmallVec<[i64; 8]>, SmallVec<[(u32, u32, u32); 9]>);
+
+fn zip3(a: &[i64], b: &[i64], c: &[i64]) -> Zipped3 {
+    let (mut cuts, mut triples) = (SmallVec::new(), SmallVec::new());
+    let (mut x, mut y, mut z) = (0, 0, 0);
+    loop {
+        triples.push((x as u32, y as u32, z as u32));
+        let next = a.get(x).into_iter().chain(b.get(y)).chain(c.get(z)).copied().min();
+        let Some(next) = next else { break };
+        cuts.push(next);
+        x += usize::from(a.get(x) == Some(&next));
+        y += usize::from(b.get(y) == Some(&next));
+        z += usize::from(c.get(z) == Some(&next));
+    }
+    (cuts, triples)
+}
+
+pub(super) fn fixed<T: Clone + Eq + Hash>(d: &Diagram<T>, on: Var, value: i64) -> Diagram<T> {
+    struct Fix<'a, T> {
+        src: Src<'a, T>,
+        on: Var,
+        value: i64,
+        out: Builder<T>,
+        done: FxMap<u32, u32>,
+    }
+    impl<T: Clone + Eq + Hash> Fix<'_, T> {
+        fn go(&mut self, i: u32) -> u32 {
+            if let Some(&at) = self.done.get(&i) {
+                return at;
+            }
+            let at = match self.src.node(i) {
+                View::Leaf(leaf) => self.out.leaf(leaf.clone()),
+                View::Test { var, cuts, kids } if var == self.on => self.go(kids[cuts.partition_point(|&c| c <= self.value)]),
+                View::Test { var, cuts, kids } => {
+                    let kids: SmallVec<[u32; 8]> = kids.iter().map(|&k| self.go(k)).collect();
+                    self.out.test(var, cuts, &kids)
+                }
+            };
+            self.done.insert(i, at);
+            at
+        }
+    }
+    if d.src().var(d.root()).is_none_or(|first| first > on) {
+        return d.clone();
+    }
+    let mut run = Fix { src: d.src(), on, value, out: Builder::new(), done: taken(&SINGLES) };
+    let root = run.go(d.root());
+    given(&SINGLES, run.done);
+    run.out.finish(root)
+}

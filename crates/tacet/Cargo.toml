@@ -1,0 +1,27 @@
+[package]
+name = "tacet"
+version.workspace = true
+edition.workspace = true
+description = "Conditions over named whole numbers, and functions of them, each meaning held as one canonical decision diagram"
+license.workspace = true
+publish.workspace = true
+
+[features]
+# A condition written and read as its clauses.
+serde = ["dep:serde"]
+# A condition's TypeScript types.
+ts = ["dep:ts-rs"]
+
+[dependencies]
+serde = { workspace = true, optional = true }
+ts-rs = { workspace = true, optional = true }
+# A diagram's built tests by hash: almost every hash holds one, kept inline.
+smallvec.workspace = true
+# The hash a diagram is identified by and its memos are keyed by.
+fx-hash.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

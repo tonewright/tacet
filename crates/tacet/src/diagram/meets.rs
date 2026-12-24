@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use crate::limit::Steps;
+
 use super::build::zip;
 use super::ops::{first, parted, Seen};
 use super::{Diagram, Src, Values, View};
@@ -33,6 +35,7 @@ impl Diagram<bool> {
             a: Src<'a, bool>,
             b: Src<'a, bool>,
             apart: Seen,
+            steps: Steps,
         }
         impl Run<'_> {
             fn go(&mut self, i: u32, j: u32) -> bool {
@@ -48,13 +51,16 @@ impl Diagram<bool> {
                 let own = ([i], [j]);
                 let (ca, ka) = parted(self.a, i, on).unwrap_or((&[], &own.0));
                 let (cb, kb) = parted(self.b, j, on).unwrap_or((&[], &own.1));
-                let met = zip(ca, cb).1.into_iter().any(|(x, y)| self.go(ka[x], kb[y]));
+                let pairs = zip(ca, cb).1;
+                self.steps.down(pairs.len());
+                let met = pairs.into_iter().any(|(x, y)| self.go(ka[x], kb[y]));
+                self.steps.up();
                 if !met {
                     self.apart.add(i, j);
                 }
                 met
             }
         }
-        Run { a: self.src(), b: other.src(), apart: Seen::taken() }.go(self.root(), other.root())
+        Run { a: self.src(), b: other.src(), apart: Seen::taken(), steps: Steps::begin() }.go(self.root(), other.root())
     }
 }

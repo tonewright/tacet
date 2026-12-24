@@ -80,6 +80,7 @@ fn a_cover_of_many_independent_alternatives_is_one_cube_each_however_many_paths_
     let cubes = any.meaning().cover(&Diagram::always());
     assert_eq!(cubes.len(), 24);
     assert_eq!((any.meaning().covered_within(23), any.meaning().covered_within(24)), (false, true));
+    assert_eq!([(1 << 24) - 2, (1 << 24) - 1].map(|most| any.meaning().cubes_within(most)), [false, true]);
     assert!(cubes.iter().all(|cube| cube.len() == 2));
 }
 

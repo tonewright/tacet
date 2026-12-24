@@ -55,6 +55,7 @@ fn isop(table: &mut Table, (must, may): (u32, u32), memo: &mut Memo, most: usize
         return Some(found.clone());
     }
     let var = table.top(must).min(table.top(may));
+    table.steps.down(1);
     let ((must_cuts, musts), (may_cuts, mays)) = (table.parted(must, var), table.parted(may, var));
     let (cuts, pairs) = zip(&must_cuts, &may_cuts);
     let mut open: SmallVec<[u32; 8]> = pairs.iter().map(|&(x, _)| musts[x]).collect();
@@ -103,6 +104,7 @@ fn isop(table: &mut Table, (must, may): (u32, u32), memo: &mut Memo, most: usize
         let set = Rc::new(set);
         out.extend(cubes.iter().map(|rest| Some(Rc::new(Literal { var, set: set.clone(), rest: rest.clone() }))));
     }
+    table.steps.up();
     let found = (Rc::new(out), table.test(var, &cuts, &covered));
     memo.insert((must, may), found.clone());
     Some(found)

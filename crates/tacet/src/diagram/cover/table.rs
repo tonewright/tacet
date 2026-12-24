@@ -6,6 +6,8 @@ use std::hash::{BuildHasher, Hash};
 use fx_hash::{FxBuild, FxMap};
 use smallvec::SmallVec;
 
+use crate::limit::Steps;
+
 use super::super::build::zip;
 use super::super::{Diagram, Var, View};
 
@@ -15,7 +17,6 @@ pub(super) const ALWAYS: u32 = 1;
 
 const LEAF: u32 = u32::MAX;
 
-#[derive(Default)]
 pub(super) struct Table {
     vars: Vec<Var>,
     nodes: Vec<Node>,
@@ -24,6 +25,7 @@ pub(super) struct Table {
     held: FxMap<u64, SmallVec<[u32; 1]>>,
     counts: Vec<u32>,
     done: FxMap<(Step, u32, u32), u32>,
+    pub(super) steps: Steps,
 }
 
 #[derive(Clone, Copy)]
@@ -48,7 +50,7 @@ impl Table {
         let mut vars: Vec<Var> = diagrams.iter().flat_map(|d| d.sets()).map(|set| set.var).collect();
         vars.sort_unstable();
         vars.dedup();
-        let mut out = Self { vars, ..Self::default() };
+        let mut out = Self { vars, nodes: Vec::new(), cuts: Vec::new(), kids: Vec::new(), held: FxMap::default(), counts: Vec::new(), done: FxMap::default(), steps: Steps::begin() };
         out.count(ALWAYS);
         let roots = diagrams.iter().map(|d| out.copied(d)).collect();
         (out, roots)
@@ -173,7 +175,9 @@ impl Table {
             let var = x.var.min(y.var);
             let ((a_cuts, a_kids), (b_cuts, b_kids)) = (self.parted(a, var), self.parted(b, var));
             let (cuts, pairs) = zip(&a_cuts, &b_cuts);
+            self.steps.down(pairs.len());
             let kids: SmallVec<[u32; 8]> = pairs.iter().map(|&(i, j)| self.stepped(step, a_kids[i], b_kids[j])).collect();
+            self.steps.up();
             self.test(var, &cuts, &kids)
         };
         self.done.insert((step, a, b), at);

@@ -22,10 +22,12 @@
 
 mod condition;
 mod diagram;
+mod limit;
 mod reach;
 mod rows;
 
 pub use condition::{Compare, Condition, Term};
 pub use diagram::{Cube, Diagram, Step, Together, Union, Unions, Values};
+pub use limit::{give_up, limited, Limit};
 pub use reach::Reach;
 pub use rows::{first_holding, first_holding_numbered, Rows};

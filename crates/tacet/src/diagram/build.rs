@@ -7,6 +7,8 @@ use std::hash::{BuildHasher, Hash};
 use fx_hash::{FxBuild, FxMap};
 use smallvec::SmallVec;
 
+use crate::limit::Steps;
+
 use super::{lone, sealed, Diagram, Node, Repr, Set, Src, Var, View};
 
 #[derive(Default)]
@@ -177,14 +179,16 @@ impl<T: Clone + Eq + Hash> Builder<T> {
         sealed(made)
     }
 
-    pub(super) fn copied(&mut self, from: Src<'_, T>, at: u32, done: &mut FxMap<u32, u32>) -> u32 {
+    pub(super) fn copied(&mut self, from: Src<'_, T>, at: u32, (done, steps): (&mut FxMap<u32, u32>, &mut Steps)) -> u32 {
         if let Some(&had) = done.get(&at) {
             return had;
         }
         let made = match from.node(at) {
             View::Leaf(x) => self.leaf(x.clone()),
             View::Test { var, cuts, kids } => {
-                let kids: SmallVec<[u32; 8]> = kids.iter().map(|&k| self.copied(from, k, done)).collect();
+                steps.down(kids.len());
+                let kids: SmallVec<[u32; 8]> = kids.iter().map(|&k| self.copied(from, k, (done, steps))).collect();
+                steps.up();
                 self.test(var, cuts, &kids)
             }
         };

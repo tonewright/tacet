@@ -3,6 +3,8 @@
 
 use fx_hash::FxMap;
 
+use crate::limit::Steps;
+
 use super::{Diagram, Src, View};
 
 impl Diagram<bool> {
@@ -13,6 +15,7 @@ impl Diagram<bool> {
             src: Src<'a, bool>,
             forgotten: F,
             done: FxMap<u32, Diagram<bool>>,
+            steps: Steps,
         }
         impl<F: Fn(&str) -> bool> Run<'_, F> {
             fn go(&mut self, at: u32) -> Diagram<bool> {
@@ -22,6 +25,7 @@ impl Diagram<bool> {
                 let out = match self.src.node(at) {
                     View::Leaf(held) => Diagram::leaf(*held),
                     View::Test { var, cuts, kids } => {
+                        self.steps.down(kids.len());
                         let mut any = Diagram::never();
                         for (k, &kid) in kids.iter().enumerate() {
                             let below = self.go(kid);
@@ -33,6 +37,7 @@ impl Diagram<bool> {
                                 false => Diagram::within(var.0, &super::Values::from_parts(cuts.to_vec(), (0..kids.len()).map(|i| i == k).collect())).and(&below),
                             });
                         }
+                        self.steps.up();
                         any
                     }
                 };
@@ -43,6 +48,6 @@ impl Diagram<bool> {
         if self.constant().is_some() {
             return self.clone();
         }
-        Run { src: self.src(), forgotten, done: FxMap::default() }.go(self.root())
+        Run { src: self.src(), forgotten, done: FxMap::default(), steps: Steps::begin() }.go(self.root())
     }
 }

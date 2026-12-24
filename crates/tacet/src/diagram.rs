@@ -27,6 +27,7 @@ pub use together::Together;
 pub use union::{Union, Unions};
 pub use values::Values;
 
+use crate::limit::Steps;
 use crate::Compare;
 use build::Builder;
 use smallvec::SmallVec;
@@ -341,9 +342,10 @@ impl<T> Diagram<T> {
     /// of a test that lead to one child are one set. No two share a state, and between them they hold every state
     /// whose leaf is wanted.
     pub fn cubes(&self, wanted: impl Fn(&T) -> bool) -> Vec<Vec<(&str, Values)>> {
-        let mut out = Vec::new();
+        let (mut out, mut steps) = (Vec::new(), Steps::begin());
         let mut stack: Vec<(u32, Vec<(&str, Values)>)> = vec![(self.root(), Vec::new())];
         while let Some((at, taken)) = stack.pop() {
+            steps.took(1 + taken.len());
             match self.src().node(at) {
                 View::Leaf(leaf) => {
                     if wanted(leaf) {
@@ -384,7 +386,9 @@ impl<T> Diagram<T> {
 
     fn walk<'a>(&'a self, mut visit: impl FnMut(Vec<Step<'a>>, &'a T) -> bool) {
         let mut stack: Vec<(u32, Vec<Step<'_>>)> = vec![(self.root(), Vec::new())];
+        let mut steps = Steps::begin();
         while let Some((at, taken)) = stack.pop() {
+            steps.took(1 + taken.len());
             match self.src().node(at) {
                 View::Leaf(leaf) => {
                     if visit(taken, leaf) {
@@ -451,9 +455,10 @@ impl<T: Clone + Eq + Hash> Diagram<T> {
             }
         }
         let Some((last, rest)) = images.split_last() else { unreachable!("a diagram has a leaf") };
-        let mut out = last.clone();
+        let (mut out, mut steps) = (last.clone(), Steps::begin());
         for ((_, region), image) in self.regions().iter().zip(rest).rev() {
             out = region.select(image, &out);
+            steps.took(out.size());
         }
         out
     }
@@ -541,6 +546,24 @@ impl Diagram<bool> {
     /// Whether at most `most` cubes [cover](Self::cover) this, its cover left unfinished past them.
     pub fn covered_within(&self, most: usize) -> bool {
         cover::within(self, most)
+    }
+
+    /// Whether at most `most` of [`Self::cubes`] lead to where this holds, counted without listing them.
+    pub fn cubes_within(&self, most: usize) -> bool {
+        let src = self.src();
+        let mut ways: Vec<usize> = Vec::with_capacity(src.len() as usize);
+        for at in 0..src.len() {
+            ways.push(match src.node(at) {
+                View::Leaf(&held) => usize::from(held),
+                View::Test { kids, .. } => {
+                    let mut kids: SmallVec<[u32; 8]> = kids.into();
+                    kids.sort_unstable();
+                    kids.dedup();
+                    kids.iter().fold(0, |all: usize, &kid| all.saturating_add(ways[kid as usize]))
+                }
+            });
+        }
+        ways.last().is_some_and(|&all| all <= most)
     }
 
     /// Where any of `cubes` holds: a cover read back.

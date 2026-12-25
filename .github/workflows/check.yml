@@ -18,12 +18,15 @@ concurrency:
 jobs:
   library:
     strategy:
+      fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04]
+        os: [windows-latest, ubuntu-24.04, macos-15, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    env:
+      RUSTDOCFLAGS: -D warnings
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: rustup show active-toolchain
@@ -31,14 +34,106 @@ jobs:
       - run: cargo test --locked --workspace --all-features
       - run: cargo test --locked --workspace
       - run: cargo doc --locked --workspace --all-features --no-deps
+      - run: cargo run --locked --example workflows
+      - name: Keep the API documentation
+        if: matrix.os == 'ubuntu-24.04'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tacet-rustdoc
+          path: target/doc
+          if-no-files-found: error
+
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup component add llvm-tools-preview
+      - run: python3 tools/coverage.py
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: line-coverage
+          path: |
+            target/coverage/summary.json
+            target/coverage/lines.lcov
+            target/coverage/changed.json
+
+  interface:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned cargo-semver-checks
+        run: |
+          file=cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz
+          curl --retry 3 -fsSL "https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v0.52.0/$file" -o "$RUNNER_TEMP/$file"
+          echo "3240d156a489369b42e17dddced9cb4bb3e976dc4a84ab1d93e46e47115e0e4b  $RUNNER_TEMP/$file" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP" cargo-semver-checks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Hold the interface to 0.1's
+        run: cargo semver-checks -p tacet -p fx-hash --baseline-rev 764c544efc4351ff5cc1d0b185f3debdc78d0bd2 --release-type minor --all-features
+
+  measurements:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Compare answers and times with 0.1, and count heap requests
+        shell: bash
+        run: |
+          mkdir -p target/metrics
+          { rustc -vV; lscpu; } > target/metrics/machine.txt
+          python3 tools/history.py | tee target/metrics/history.txt
+          cargo bench --locked -p tacet --bench allocations | tee target/metrics/heap.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: measurements
+          path: target/metrics
+
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: cargo check --locked --manifest-path fuzz/Cargo.toml
+      - run: rustup toolchain install nightly-2026-10-05 --profile minimal
+      - run: cargo install cargo-fuzz --locked --version 0.13.2
+      - name: Hold the laws on made-up input
+        env:
+          SECONDS_TO_RUN: ${{ github.event_name == 'schedule' && '180' || '30' }}
+        run: cargo +nightly-2026-10-05 fuzz run laws -- -max_total_time="$SECONDS_TO_RUN" -max_len=128 -timeout=10
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: failing-inputs
+          path: fuzz/artifacts
+          if-no-files-found: ignore
 
   dependencies:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
+          command: check licenses advisories sources bans
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: ./fuzz/Cargo.toml
+          arguments: --locked
           command: check licenses advisories sources bans

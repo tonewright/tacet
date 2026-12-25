@@ -1,19 +1,10 @@
 # Working in Tacet
 
-**Status:** built, 2026-12-24. The rules of this repository, for people and agents alike.
+**Status:** built, 2026-12-25. The rules of this repository, for people and agents alike.
 
-Tacet holds conditions over named whole numbers and the functions of them. Clef, which reads what a mod's inis do, and
-Stave, which reads a mod's description, both rest on it, and neither needs the other for it.
-
-## What belongs here
-
-Only what is true of any condition over any named numbers. Before adding something, both must hold:
-
-- Two of its users that do not depend on each other need the subject, today.
-- It knows nothing of a mod, a game, an ini or a description, their words included.
-
-How a condition is written in some language, what a name stands for and which numbers it can hold are its users'. A
-crate leaves once one user is left. A new crate is the owner's to decide; nothing here is a `util` or a `common`.
+Tacet holds conditions over named whole numbers and the functions of them. Search [the index](DECISIONS.md) for a subject
+and read its document before changing it. [What belongs here](docs/BOUNDARIES.md) comes before anything new, and a new
+crate is the owner's to decide.
 
 ## Rules
 
@@ -27,9 +18,11 @@ crate leaves once one user is left. A new crate is the owner's to decide; nothin
 - **One subject, one implementation.** Find the existing one first.
 - **Small.** A crate holds at most 5,000 lines of code, its tests aside, and a file at most 500, tests included. No
   module cycles. Few abstractions: the plain thing until the second example.
-- **Comments are for the public API**: what an item does, never its signature again. Private code and tests carry none,
-  but for a hazard the code cannot state.
+- **Comments are for the public API**: what an item does, never its signature again, with an example where a name does not
+  say enough. Private code and tests carry none, but for a hazard the code cannot state.
 - **Every test earns its place**: one a claim, named as the claim. None asserts a time it measured.
+- **The docs are for somebody who has not read the code.** Each fact has one home and the others link to it. A document
+  that shows code has it tested.
 - **Words**: plain, short, present tense. **Never run `cargo fmt`**: the code is hand-formatted.
 - **Dependencies are few and named once**, in the root manifest. Everything a reader of conditions does not need is a
   feature, off by default.
@@ -40,5 +33,5 @@ crate leaves once one user is left. A new crate is the owner's to decide; nothin
 
 One whole change at a time, with its tests and docs, its checks and commit as [CONTRIBUTING](CONTRIBUTING.md) says. A
 substantial one is reviewed by somebody who did not write it, and its commit names only the reviews that took place. A
-change of speed is measured in a user, over real work, and its commit gives both numbers. Nothing is pushed and nothing
-made public without the owner's word.
+change of speed is measured beside the old code by `tools/history.py` and in a user, over real work, and its commit gives
+both. Nothing is pushed and nothing made public without the owner's word.

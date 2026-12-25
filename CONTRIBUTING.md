@@ -1,22 +1,42 @@
 # Contributing to Tacet
 
-**Status:** built, 2026-12-24. The checks a change passes and how its commit is written.
+**Status:** built, 2026-12-25. How to try a change, the checks it passes and how its commit is written.
 
-Read [the rules](CLAUDE.md) first: most of what one user needs belongs in that user.
+Thank you for helping. Follow the [code of conduct](CODE_OF_CONDUCT.md), and report a security issue
+[privately](SECURITY.md).
+
+Read [what belongs here](docs/BOUNDARIES.md) first: most of what one user needs belongs in that user. For anything larger
+than a fix, open an issue before you write it. [The rules](CLAUDE.md) hold for people and agents alike.
 
 ## Checks
 
+rustup installs the pinned Rust by itself. While working, run the narrow test: `cargo test -p tacet <words of its name>`.
 Before a commit, all of these. The second test run is without the features, as most users build it:
 
-```
+```sh
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
 cargo test --locked --workspace
 cargo doc --locked --workspace --all-features --no-deps
+cargo run --locked --example workflows
 ```
 
-A change of dependencies also runs `cargo deny --locked --all-features check licenses advisories sources bans`, and its
-commit says what the new one saves. [The workflow](.github/workflows/check.yml) runs them all on Windows and Linux.
+The tests also run every example in the docs, and hold the sizes, licence headers, links and status lines.
+
+| A change of | Also runs |
+| :--- | :--- |
+| speed, or of how an answer is worked out | `python tools/history.py`, which first checks that the answers are the same ([how to measure](docs/PERFORMANCE.md#measure)) |
+| dependencies | `cargo deny --locked --all-features check licenses advisories sources bans`, and its commit says what the new one saves |
+| tests | `python tools/coverage.py`, after `rustup component add llvm-tools-preview`: at least 93% of lines, and 80% of those changed since `COVERAGE_BASE` |
+
+[The workflow](.github/workflows/check.yml) runs them all on Windows, Linux and macOS, and fuzzes the algebra and the
+stored form. To fuzz on Linux:
+
+```sh
+cargo install cargo-fuzz --locked --version 0.13.2
+rustup toolchain install nightly-2026-10-05 --profile minimal
+cargo +nightly-2026-10-05 fuzz run laws -- -max_total_time=180 -max_len=128
+```
 
 To try a change in a user before it is committed here, add this to that user's root manifest, and take it out after:
 

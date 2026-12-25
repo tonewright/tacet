@@ -1,5 +1,9 @@
 # Builds
 /target/
+/fuzz/target/
+/fuzz/artifacts/
+/fuzz/corpus/
+__pycache__/
 
 # A run's output stays on the machine that made it
 *.log

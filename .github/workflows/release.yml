@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version, without the v
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Take only a green tip of main with its version and changelog
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh run list --workflow check.yml --event push --commit "$GITHUB_SHA" -L 1 --json conclusion --jq '.[0].conclusion')" = success
+          test "$(cargo metadata --locked --no-deps --format-version 1 | jq -r '[.packages[].version] | unique | join(" ")')" = "$VERSION"
+          grep -Fx "## $VERSION" CHANGELOG.md
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq length)" = 0
+      - name: Tag it with the changelog's text
+        run: |
+          awk -v version="$VERSION" -v prefix="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/" '
+            /^## / {active = ($2 == version); next}
+            active {gsub(/\]\(docs\//, "](" prefix "docs/"); print}
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Tacet $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

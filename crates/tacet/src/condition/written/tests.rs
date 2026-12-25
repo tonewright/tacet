@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::condition::tests::{eq, woven};
-use crate::Condition;
+use crate::{Condition, Rows};
 
 #[test]
 fn each_written_case_holds_where_it_says() {
@@ -28,4 +28,22 @@ fn a_condition_made_from_a_meaning_is_sent_a_range_a_term_and_one_made_from_clau
     assert_eq!(serde_json::to_value(&renamed).unwrap()["clauses"].as_array().unwrap().len(), 1, "renamed, it is no spelling of its values");
     let either = serde_json::to_value(eq("hat", 1).or(&eq("hat", 2))).unwrap();
     assert_eq!(either["clauses"], serde_json::json!([[term("hat", "Eq", 1)], [term("hat", "Eq", 2)]]));
+}
+
+#[test]
+fn a_condition_kept_in_bytes_is_read_back_spelled_as_it_was_and_made_from_what_it_was() {
+    let spelled = eq("Hat", 1).or(&eq("hat", 2));
+    for one in [spelled.clone(), Condition::of(&woven("")), Condition::always(), Condition::never()] {
+        let read: Condition = postcard::from_bytes(&postcard::to_allocvec(&one).unwrap()).unwrap();
+        assert_eq!((read.clauses(), &read), (one.clauses(), &one));
+        assert_eq!(read.and(&spelled).clauses(), one.and(&spelled).clauses());
+    }
+}
+
+#[test]
+fn rows_are_read_back_as_written_and_refused_where_two_values_hold_at_one_state() {
+    let written = |rows: &[(Condition, u8)]| postcard::from_bytes::<Rows<u8>>(&postcard::to_allocvec(rows).unwrap());
+    let apart = vec![(eq("hat", 1), 4), (eq("hat", 2), 5)];
+    assert_eq!(written(&apart).unwrap(), Rows::of(apart).unwrap());
+    assert!(written(&[(eq("hat", 1), 4), (eq("coat", 2), 5)]).is_err());
 }

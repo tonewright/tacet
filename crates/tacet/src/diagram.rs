@@ -15,6 +15,8 @@ mod ops;
 mod together;
 mod union;
 mod values;
+#[cfg(feature = "serde")]
+mod written;
 
 use std::collections::BTreeMap;
 use std::hash::{BuildHasher, Hash, Hasher};

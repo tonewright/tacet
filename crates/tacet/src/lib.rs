@@ -18,7 +18,8 @@
 //! A diagram gives any value, not only true or false: [`first_holding`] and [`Rows`] make one from conditions and what
 //! each gives.
 //!
-//! The feature `serde` writes a condition and reads it back as its clauses, and `ts` exports its TypeScript types.
+//! The feature `serde` writes a condition and reads it back, for people as its clauses and in bytes as it was made, and a
+//! diagram as its nodes, a [`Rows`] as its rows; `ts` exports its TypeScript types.
 
 mod condition;
 mod diagram;

@@ -27,11 +27,23 @@ pub fn first_holding_numbered<'t, T: PartialEq + 't, D: Borrow<Diagram<bool>>>(r
 /// A value by rows of conditions: the first row that holds gives it, none holding leaves it unstated. No two rows of
 /// different values hold at one state, so their order never decides a value.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Rows<T>(Vec<(Condition, T)>);
 
 impl<T> Default for Rows<T> {
     fn default() -> Self {
         Self(Vec::new())
+    }
+}
+
+/// Read back as written; refused where two rows of different values hold at one state.
+#[cfg(feature = "serde")]
+impl<'de, T: serde::Deserialize<'de> + PartialEq> serde::Deserialize<'de> for Rows<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(read: D) -> Result<Self, D::Error> {
+        #[derive(serde::Deserialize)]
+        #[serde(rename = "Rows")]
+        struct Read<T>(Vec<(Condition, T)>);
+        Self::of(Read::deserialize(read)?.0).ok_or_else(|| serde::de::Error::custom("rows that meet"))
     }
 }
 

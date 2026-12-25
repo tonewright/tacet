@@ -9,7 +9,7 @@ use smallvec::SmallVec;
 
 use crate::limit::Steps;
 
-use super::build::{emptied, zip, Builder};
+use super::build::{emptied, zip, Builder, Singles};
 use super::{folded, Diagram, Src, Var, View};
 
 type Spare<K> = RefCell<Vec<FxMap<K, u32>>>;
@@ -18,7 +18,6 @@ type Pool<K> = std::thread::LocalKey<Spare<K>>;
 thread_local! {
     static PAIRS: Spare<(u32, u32)> = const { RefCell::new(Vec::new()) };
     static TRIPLES: Spare<(u32, u32, u32)> = const { RefCell::new(Vec::new()) };
-    static SINGLES: Spare<u32> = const { RefCell::new(Vec::new()) };
 }
 
 fn taken<K>(pool: &'static Pool<K>) -> FxMap<K, u32> {
@@ -65,13 +64,6 @@ pub(super) fn first(a: Option<Var>, b: Option<Var>) -> Option<Var> {
     }
 }
 
-pub(super) fn parted<T>(src: Src<'_, T>, at: u32, on: Var) -> Option<(&[i64], &[u32])> {
-    match src.node(at) {
-        View::Test { var, cuts, kids } if var == on => Some((cuts, kids)),
-        _ => None,
-    }
-}
-
 pub(super) fn map<T, U: Clone + Eq + Hash>(d: &Diagram<T>, f: &impl Fn(&T) -> U) -> Diagram<U> {
     let src = d.src();
     if let Src::Leaf(leaf) = src {
@@ -89,7 +81,7 @@ pub(super) fn map<T, U: Clone + Eq + Hash>(d: &Diagram<T>, f: &impl Fn(&T) -> U)
         };
         made.push(kid);
     }
-    out.finish(made[d.root() as usize])
+    out.finish_in_order(made[d.root() as usize])
 }
 
 pub(super) fn renamed<T: Clone + Eq + Hash>(d: &Diagram<T>, rename: &impl Fn(&str) -> String) -> Option<Diagram<T>> {
@@ -114,7 +106,7 @@ pub(super) fn renamed<T: Clone + Eq + Hash>(d: &Diagram<T>, rename: &impl Fn(&st
         };
         made.push(kid);
     }
-    Some(out.finish(made[d.root() as usize]))
+    Some(out.finish_in_order(made[d.root() as usize]))
 }
 
 pub(super) fn regions<T>(d: &Diagram<T>) -> Vec<(&T, Diagram<bool>)> {
@@ -180,17 +172,16 @@ where
             if let Some(&at) = self.done.get(&(i, j)) {
                 return at;
             }
-            let (a, b) = (self.a, self.b);
-            let at = match (a.node(i), b.node(j)) {
+            let (x, y) = (self.a.node(i), self.b.node(j));
+            let at = match (&x, &y) {
                 (View::Leaf(x), View::Leaf(y)) => {
                     let value = (self.f)(x, y);
                     self.out.leaf(value)
                 }
                 _ => {
-                    let Some(on) = first(a.var(i), b.var(j)) else { unreachable!() };
+                    let Some(on) = first(x.var(), y.var()) else { unreachable!() };
                     let own = ([i], [j]);
-                    let (ca, ka) = parted(a, i, on).unwrap_or((&[], &own.0));
-                    let (cb, kb) = parted(b, j, on).unwrap_or((&[], &own.1));
+                    let ((ca, ka), (cb, kb)) = (x.parted(on, &own.0), y.parted(on, &own.1));
                     let (cuts, pairs) = zip(ca, cb);
                     self.steps.down(pairs.len());
                     let kids: SmallVec<[u32; 8]> = pairs.iter().map(|&(x, y)| self.go(ka[x], kb[y])).collect();
@@ -208,7 +199,49 @@ where
     let mut run = Apply { a: a.src(), b: b.src(), f, out: Builder::new(), done: taken(&PAIRS), steps: Steps::begin() };
     let root = run.go(a.root(), b.root());
     given(&PAIRS, run.done);
-    run.out.finish(root)
+    run.out.finish_in_order(root)
+}
+
+pub(super) fn joined(a: &Diagram<bool>, b: &Diagram<bool>, ends: bool) -> Diagram<bool> {
+    struct Join<'a> {
+        a: Src<'a, bool>,
+        b: Src<'a, bool>,
+        ends: bool,
+        out: Builder<bool>,
+        done: FxMap<(u32, u32), u32>,
+        copied: [Singles; 2],
+        steps: Steps,
+    }
+    impl Join<'_> {
+        fn go(&mut self, i: u32, j: u32) -> u32 {
+            let (a, b) = (self.a, self.b);
+            let (x, y) = (a.node(i), b.node(j));
+            match (&x, &y) {
+                (View::Leaf(&x), _) if x == self.ends => return self.out.leaf(x),
+                (_, View::Leaf(&y)) if y == self.ends => return self.out.leaf(y),
+                (View::Leaf(_), _) => return self.out.copied(b, j, (&mut self.copied[1], &mut self.steps)),
+                (_, View::Leaf(_)) => return self.out.copied(a, i, (&mut self.copied[0], &mut self.steps)),
+                _ => {}
+            }
+            if let Some(&at) = self.done.get(&(i, j)) {
+                return at;
+            }
+            let Some(on) = first(x.var(), y.var()) else { unreachable!() };
+            let own = ([i], [j]);
+            let ((ca, ka), (cb, kb)) = (x.parted(on, &own.0), y.parted(on, &own.1));
+            let (cuts, pairs) = zip(ca, cb);
+            self.steps.down(pairs.len());
+            let kids: SmallVec<[u32; 8]> = pairs.iter().map(|&(x, y)| self.go(ka[x], kb[y])).collect();
+            self.steps.up();
+            let at = self.out.test(on, &cuts, &kids);
+            self.done.insert((i, j), at);
+            at
+        }
+    }
+    let mut run = Join { a: a.src(), b: b.src(), ends, out: Builder::new(), done: taken(&PAIRS), copied: [Singles::taken(), Singles::taken()], steps: Steps::begin() };
+    let root = run.go(a.root(), b.root());
+    given(&PAIRS, run.done);
+    run.out.finish_in_order(root)
 }
 
 pub(super) fn ite<C, T: Clone + Eq + Hash>(c: &Diagram<C>, side: &impl Fn(&C) -> bool, a: &Diagram<T>, b: &Diagram<T>) -> Diagram<T> {
@@ -219,31 +252,31 @@ pub(super) fn ite<C, T: Clone + Eq + Hash>(c: &Diagram<C>, side: &impl Fn(&C) ->
         b: Src<'a, T>,
         out: Builder<T>,
         done: FxMap<(u32, u32, u32), u32>,
-        copied: [FxMap<u32, u32>; 2],
+        copied: [Singles; 2],
         steps: Steps,
     }
     impl<C, T: Clone + Eq + Hash, F: Fn(&C) -> bool> Ite<'_, C, T, F> {
         fn go(&mut self, i: u32, j: u32, k: u32) -> u32 {
             let (c, a, b) = (self.c, self.a, self.b);
-            if let View::Leaf(x) = c.node(i) {
+            let x = c.node(i);
+            if let View::Leaf(x) = x {
                 return match (self.side)(x) {
                     true => self.out.copied(a, j, (&mut self.copied[0], &mut self.steps)),
                     false => self.out.copied(b, k, (&mut self.copied[1], &mut self.steps)),
                 };
             }
-            if let (View::Leaf(x), View::Leaf(y)) = (a.node(j), b.node(k)) {
+            let (y, z) = (a.node(j), b.node(k));
+            if let (View::Leaf(x), View::Leaf(y)) = (&y, &z) {
                 if x == y {
-                    return self.out.leaf(x.clone());
+                    return self.out.leaf(T::clone(x));
                 }
             }
             if let Some(&at) = self.done.get(&(i, j, k)) {
                 return at;
             }
-            let Some(on) = first(first(c.var(i), a.var(j)), b.var(k)) else { unreachable!() };
+            let Some(on) = first(first(x.var(), y.var()), z.var()) else { unreachable!() };
             let own = ([i], [j], [k]);
-            let (cc, kc) = parted(c, i, on).unwrap_or((&[], &own.0));
-            let (ca, ka) = parted(a, j, on).unwrap_or((&[], &own.1));
-            let (cb, kb) = parted(b, k, on).unwrap_or((&[], &own.2));
+            let ((cc, kc), (ca, ka), (cb, kb)) = (x.parted(on, &own.0), y.parted(on, &own.1), z.parted(on, &own.2));
             let (cuts, triples) = zip3(cc, ca, cb);
             self.steps.down(triples.len());
             let kids: SmallVec<[u32; 8]> = triples.iter().map(|&(x, y, z)| self.go(kc[x as usize], ka[y as usize], kb[z as usize])).collect();
@@ -253,13 +286,10 @@ pub(super) fn ite<C, T: Clone + Eq + Hash>(c: &Diagram<C>, side: &impl Fn(&C) ->
             at
         }
     }
-    let mut run = Ite { c: c.src(), side, a: a.src(), b: b.src(), out: Builder::new(), done: taken(&TRIPLES), copied: [taken(&SINGLES), taken(&SINGLES)], steps: Steps::begin() };
+    let mut run = Ite { c: c.src(), side, a: a.src(), b: b.src(), out: Builder::new(), done: taken(&TRIPLES), copied: [Singles::taken(), Singles::taken()], steps: Steps::begin() };
     let root = run.go(c.root(), a.root(), b.root());
-    let [x, y] = run.copied;
     given(&TRIPLES, run.done);
-    given(&SINGLES, x);
-    given(&SINGLES, y);
-    run.out.finish(root)
+    run.out.finish_in_order(root)
 }
 
 type Zipped3 = (SmallVec<[i64; 8]>, SmallVec<[(u32, u32, u32); 9]>);
@@ -285,12 +315,12 @@ pub(super) fn fixed<T: Clone + Eq + Hash>(d: &Diagram<T>, on: Var, value: i64) -
         on: Var,
         value: i64,
         out: Builder<T>,
-        done: FxMap<u32, u32>,
+        done: Singles,
         steps: Steps,
     }
     impl<T: Clone + Eq + Hash> Fix<'_, T> {
         fn go(&mut self, i: u32) -> u32 {
-            if let Some(&at) = self.done.get(&i) {
+            if let Some(at) = self.done.get(i) {
                 return at;
             }
             let at = match self.src.node(i) {
@@ -307,11 +337,10 @@ pub(super) fn fixed<T: Clone + Eq + Hash>(d: &Diagram<T>, on: Var, value: i64) -
             at
         }
     }
-    if d.src().var(d.root()).is_none_or(|first| first > on) {
+    if d.src().node(d.root()).var().is_none_or(|first| first > on) {
         return d.clone();
     }
-    let mut run = Fix { src: d.src(), on, value, out: Builder::new(), done: taken(&SINGLES), steps: Steps::begin() };
+    let mut run = Fix { src: d.src(), on, value, out: Builder::new(), done: Singles::taken(), steps: Steps::begin() };
     let root = run.go(d.root());
-    given(&SINGLES, run.done);
-    run.out.finish(root)
+    run.out.finish_in_order(root)
 }

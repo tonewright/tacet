@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use crate::{Compare, Condition};
+use crate::{limited, Compare, Condition, Term};
 
-use super::{first_holding_numbered, Rows};
+use super::{first_holding, first_holding_numbered, Rows};
 
 fn is(n: i32) -> Condition {
     Condition::term("hair", Compare::Eq, n)
@@ -58,4 +58,14 @@ fn rows_within_a_condition_leave_out_those_it_never_meets_and_one_holding_all_th
     assert_eq!(within(is(0).or(&is(1))).rows(), [(is(0), 'a'), (is(1), 'b')]);
     assert_eq!(within(is(1)), Rows::always('b'));
     assert_eq!(within(is(1).or(&is(3))).rows(), [(is(1), 'b')]);
+}
+
+#[test]
+fn rows_and_clauses_an_answer_already_covers_cost_next_to_nothing_however_many() {
+    let is = |name: String| Term { variable: name, compare: Compare::Eq, value: 1 };
+    let pairs: Vec<Vec<Term>> = (0..40).map(|i| vec![is(format!("a{i}")), is(format!("b{i}"))]).collect();
+    let rows = || first_holding(pairs.iter().map(|pair| (Condition::from_clauses(vec![pair.clone()]).meaning().clone(), 0)), 0).size();
+    assert_eq!(limited(1000, rows), Some(0));
+    let covered = || Condition::from_clauses(std::iter::once(vec![is("x".into())]).chain(pairs.iter().map(|pair| [&[is("x".into())], &pair[..]].concat())).collect()).meaning().size();
+    assert_eq!(limited(1000, covered), Some(1));
 }

@@ -1,0 +1,18 @@
+# Dependencies
+
+**Status:** built, 2026-12-25. Each dependency, what it saves, and the checks a new one passes.
+
+| Crate | For | When it is built |
+| :--- | :--- | :--- |
+| `smallvec` | short lists kept in place: a small diagram is two heap requests in place of six | always |
+| `serde` | the [stored form](FORMAT.md) | feature `serde` |
+| `ts-rs` | TypeScript types | feature `ts` |
+| `serde_json`, `postcard` | tests of the stored form | tests |
+| `allocation-counter` | the heap requests a benchmark counts | benchmarks |
+
+[deny.toml](../deny.toml) holds the licences, sources and duplicates allowed. One crate is built in two versions: `syn`,
+as `ts-rs` is still on the older. The [fuzz target](../fuzz/Cargo.toml) has a lockfile and
+[rules](../fuzz/deny.toml) of its own, for `libfuzzer-sys` alone.
+
+Before adding one, say in the commit what it saves. Then run
+`cargo deny --locked --all-features check licenses advisories sources bans`.

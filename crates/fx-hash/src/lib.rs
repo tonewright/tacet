@@ -1,8 +1,18 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! FxHash: one multiply-rotate step a word, for keys nobody chooses to collide. SipHash's guard against chosen keys
-//! buys nothing on a program's own names and numbers, and there it is most of a lookup.
+//! FxHash, a fast hasher for keys nobody chooses to collide, and the maps and sets that use it.
+//!
+//! It takes one multiply and one rotate for each eight bytes. The standard library's hasher guards against keys chosen to
+//! collide, which costs most of a lookup. Keep that one for keys an attacker could choose.
+//!
+//! ```
+//! use fx_hash::FxMap;
+//!
+//! let mut ages: FxMap<&str, u32> = FxMap::default();
+//! ages.insert("hat", 3);
+//! assert_eq!(ages["hat"], 3);
+//! ```
 
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
@@ -10,8 +20,8 @@ use std::hash::{BuildHasherDefault, Hasher};
 #[cfg(test)]
 mod tests;
 
-/// The hasher, unseeded, for a map: a key hashes the same in every run, so a map's order is the same in every run. No
-/// caller reads a map's order or keeps a hash past a run, so the rule may change: never keep one in a file.
+/// The hasher. It has no seed, so a key hashes the same in every run. The rule may change between versions: never keep a
+/// hash in a file, and never rely on the order of a map.
 #[derive(Default, Clone, Copy)]
 pub struct Fx(u64);
 

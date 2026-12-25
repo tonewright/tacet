@@ -11,8 +11,8 @@ use super::Diagram;
 type Rows<T> = RefCell<(Vec<Vec<T>>, FxMap<Vec<T>, u32>)>;
 
 impl Diagram<bool> {
-    /// Each tuple of the parts' leaves met where this holds, once, and which of them each state meets by its place
-    /// among them, none where this does not hold: a part constant there gives its one leaf to every tuple.
+    /// The distinct rows of leaves `parts` give where this holds, and a diagram of which row each state has, by its place
+    /// in the list: `None` where this does not hold.
     pub fn cases<T: Clone + Eq + Hash>(&self, parts: &[&Diagram<T>]) -> (Diagram<Option<u32>>, Vec<Vec<T>>) {
         let varying: Vec<&Diagram<T>> = parts.iter().copied().filter(|part| part.constant().is_none()).collect();
         let rows: Rows<T> = RefCell::new((vec![Vec::new()], FxMap::default()));

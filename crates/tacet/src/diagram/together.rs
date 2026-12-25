@@ -7,8 +7,17 @@ use super::{Diagram, Var, View};
 
 const BITS: usize = 64;
 
-/// Many conditions asked in pairs whether they hold together: most pairs are told apart by what one variable can be
-/// under each, which a word a variable answers.
+/// Many conditions to be asked in pairs whether they meet, faster than [`Diagram::meets`] on each pair: most pairs that
+/// do not meet are told apart by one variable, which a bit test answers.
+///
+/// ```
+/// use tacet::{Compare, Diagram, Together};
+///
+/// let hat = |value| Diagram::compare("hat", Compare::Eq, value);
+/// let (one, two, any) = (hat(1), hat(2), Diagram::always());
+/// let together = Together::of(vec![&one, &two, &any]);
+/// assert!(!together.meet(0, 1) && together.meet(1, 2));
+/// ```
 pub struct Together<'a> {
     all: Vec<&'a Diagram<bool>>,
     variables: usize,
@@ -16,7 +25,7 @@ pub struct Together<'a> {
 }
 
 impl<'a> Together<'a> {
-    /// Over `all`, each asked of by its place in it.
+    /// Prepares `all`. Each is then named by its place in it.
     pub fn of(all: Vec<&'a Diagram<bool>>) -> Self {
         let mut cuts: BTreeMap<Var, Vec<i64>> = BTreeMap::new();
         for one in &all {
@@ -33,7 +42,11 @@ impl<'a> Together<'a> {
         Self { all, variables: cuts.len(), can }
     }
 
-    /// Whether the two at `a` and `b` hold together at some state.
+    /// Whether the two at places `a` and `b` both hold at some state.
+    ///
+    /// # Panics
+    ///
+    /// Where either place is past the end.
     pub fn meet(&self, a: usize, b: usize) -> bool {
         let can = |at: usize| &self.can[at * self.variables..(at + 1) * self.variables];
         can(a).iter().zip(can(b)).all(|(a, b)| a & b != 0) && self.all[a].meets(self.all[b])

@@ -2,7 +2,12 @@
 name = "fx-hash"
 version.workspace = true
 edition.workspace = true
-description = "FxHash, the multiply-rotate hasher for keys nobody chooses to collide, and the maps and sets keyed by it"
+rust-version.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["hash", "hasher", "hashmap", "fxhash"]
+categories = ["algorithms", "data-structures"]
+description = "FxHash, a fast hasher for keys nobody chooses to collide, and maps and sets that use it"
 license.workspace = true
 publish.workspace = true
 

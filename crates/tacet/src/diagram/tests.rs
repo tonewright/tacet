@@ -5,6 +5,8 @@ use std::collections::hash_map::DefaultHasher;
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 
+use fx_hash::FxSet;
+
 use super::*;
 use crate::{Condition, Term};
 
@@ -128,7 +130,7 @@ fn a_diagram_holds_wherever_its_normal_form_does_and_so_do_their_and_or_not_and_
 fn rows_give_what_the_first_holding_row_gives() {
     let mut r = Random(0xd1b5_4a32_d192_ed03);
     for _ in 0..100 {
-        let blocks: Vec<(Condition, u8)> = (0..1 + r.below(5)).map(|n| (r.condition(), n as u8)).collect();
+        let blocks: Vec<(Condition, u8)> = (0..1 + r.below(40)).map(|n| (r.condition(), n as u8)).collect();
         let worn = crate::first_holding(blocks.iter().map(|(when, file)| (when.meaning(), Some(*file))), None);
         for _ in 0..20 {
             let s = r.state();
@@ -275,6 +277,25 @@ fn a_union_holds_wherever_one_gathered_does_however_many_are_gathered() {
     for many in 0..20 {
         let each: Vec<Diagram<bool>> = (0..many).map(|_| random.condition().meaning().clone()).collect();
         assert_eq!(each.iter().collect::<Union>().whole(), each.iter().fold(Diagram::never(), |all, one| all.or(one)));
+    }
+}
+
+#[test]
+fn keys_hold_where_any_diagram_added_to_them_does_in_the_order_they_were_first_added() {
+    let mut unions = Unions::default();
+    for (key, value) in [("odd", 1), ("even", 2), ("odd", 3)] {
+        unions.add(key, &eq("a", value));
+    }
+    assert_eq!(unions.whole(), [("odd", eq("a", 1).or(&eq("a", 3))), ("even", eq("a", 2))]);
+}
+
+#[test]
+fn the_first_path_to_a_leaf_is_the_first_listed_that_gives_it() {
+    let mut r = Random(0x510e_527f_ade6_82d1);
+    for _ in 0..200 {
+        let d = r.condition().meaning().clone();
+        let first = d.paths().into_iter().find(|(_, leaf)| **leaf).map(|(taken, _)| taken);
+        assert_eq!(d.path_to(|leaf| *leaf), first);
     }
 }
 

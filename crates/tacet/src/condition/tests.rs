@@ -56,8 +56,8 @@ fn anded_with_always_is_unchanged_and_with_never_is_never() {
 
 #[test]
 fn the_variables_are_reported_once_each_in_order() {
-    let condition = eq("top", 1).and(&eq("skirt", 2).or(&eq("skirt", 3))).and(&term("bra", Compare::Ne, 0));
-    assert_eq!(condition.variables(), ["bra", "skirt", "top"]);
+    let condition = eq("top", 1).and(&eq("shoe", 2).or(&eq("shoe", 3))).and(&term("scarf", Compare::Ne, 0));
+    assert_eq!(condition.variables(), ["scarf", "shoe", "top"]);
     assert!(Condition::always().variables().is_empty());
 }
 

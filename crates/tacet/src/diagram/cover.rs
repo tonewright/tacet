@@ -8,9 +8,7 @@ use smallvec::SmallVec;
 
 use super::build::zip;
 use super::{Diagram, Values};
-use table::{Table, ALWAYS, NEVER};
-
-mod table;
+use super::table::{Table, ALWAYS, NEVER};
 
 /// One cube of a cover: the values it takes of each variable it names, in the diagram's variable order.
 pub type Cube = Vec<(String, Values)>;
@@ -96,7 +94,7 @@ fn isop(table: &mut Table, (must, may): (u32, u32), memo: &mut Memo, most: usize
             covered[j] = table.or(covered[j], said);
             open[j] = table.without(open[j], said);
         }
-        let set = Values::from_parts(cuts.to_vec(), (0..parts).map(|j| round.contains(&j)).collect());
+        let set = Values::from_parts(&cuts, |j| round.contains(&j));
         if set.is_all() {
             out.extend(cubes.iter().cloned());
             continue;

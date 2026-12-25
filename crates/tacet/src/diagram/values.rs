@@ -1,41 +1,50 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use smallvec::SmallVec;
+
 use super::build::zip;
 use crate::{Compare, Term};
 
 const FEW: i64 = 64;
 
-/// A set of integers: the values a variable may hold for a test to pass, as ranges between cuts.
+/// A set of `i32` values, held as ranges.
+///
+/// ```
+/// use tacet::{Compare, Values};
+///
+/// let set = Values::of([1, 2, 3]).union(&Values::compare(Compare::Gt, 9));
+/// assert_eq!(set.ranges(), [(1, 4), (10, i64::MAX)]);
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Values {
-    pub(super) cuts: Vec<i64>,
-    pub(super) inside: Vec<bool>,
+    cuts: SmallVec<[i64; 2]>,
+    lowest: bool,
 }
 
 impl Values {
     /// Every integer.
     pub fn all() -> Self {
-        Self { cuts: Vec::new(), inside: vec![true] }
+        Self { cuts: SmallVec::new(), lowest: true }
     }
 
     /// No integer.
     pub fn none() -> Self {
-        Self { cuts: Vec::new(), inside: vec![false] }
+        Self { cuts: SmallVec::new(), lowest: false }
     }
 
-    /// The integers `compare` holds for against `value`, as `x < 3` holds for every `x` below 3.
+    /// Every integer that compares to `value` this way, as [`Compare::Lt`] and 3 give every one below 3.
     pub fn compare(compare: Compare, value: i32) -> Self {
         let v = i64::from(value);
-        let (cuts, inside) = match compare {
-            Compare::Eq => (vec![v, v + 1], vec![false, true, false]),
-            Compare::Ne => (vec![v, v + 1], vec![true, false, true]),
-            Compare::Lt => (vec![v], vec![true, false]),
-            Compare::Le => (vec![v + 1], vec![true, false]),
-            Compare::Gt => (vec![v + 1], vec![false, true]),
-            Compare::Ge => (vec![v], vec![false, true]),
+        let (cuts, lowest): (&[i64], bool) = match compare {
+            Compare::Eq => (&[v, v + 1], false),
+            Compare::Ne => (&[v, v + 1], true),
+            Compare::Lt => (&[v], true),
+            Compare::Le => (&[v + 1], true),
+            Compare::Gt => (&[v + 1], false),
+            Compare::Ge => (&[v], false),
         };
-        Self { cuts, inside }.held()
+        Self::turning(cuts.iter().copied(), lowest)
     }
 
     /// Exactly these integers.
@@ -43,17 +52,14 @@ impl Values {
         let mut listed: Vec<i64> = values.into_iter().map(i64::from).collect();
         listed.sort_unstable();
         listed.dedup();
-        let mut out = Self::none();
+        let mut cuts: Vec<i64> = Vec::with_capacity(2 * listed.len());
         for v in listed {
-            match out.cuts.last_mut().filter(|end| **end == v) {
+            match cuts.last_mut().filter(|end| **end == v) {
                 Some(end) => *end = v + 1,
-                None => {
-                    out.cuts.extend([v, v + 1]);
-                    out.inside.extend([true, false]);
-                }
+                None => cuts.extend([v, v + 1]),
             }
         }
-        out.held()
+        Self::turning(cuts, false)
     }
 
     /// Those in either set.
@@ -68,47 +74,60 @@ impl Values {
 
     /// Those not in this set.
     pub fn complement(&self) -> Self {
-        Self { cuts: self.cuts.clone(), inside: self.inside.iter().map(|i| !i).collect() }
+        Self { cuts: self.cuts.clone(), lowest: !self.lowest }
     }
 
     /// Whether `value` is one of the set.
     pub fn contains(&self, value: i32) -> bool {
-        self.inside[self.cuts.partition_point(|&c| c <= i64::from(value))]
+        self.inside(self.cuts.partition_point(|&c| c <= i64::from(value)))
+    }
+
+    pub(super) fn cuts(&self) -> &[i64] {
+        &self.cuts
+    }
+
+    pub(super) fn ranged_as(&self, yes: u32, no: u32) -> SmallVec<[u32; 8]> {
+        (0..=self.cuts.len()).map(|k| if self.inside(k) { yes } else { no }).collect()
+    }
+
+    fn inside(&self, range: usize) -> bool {
+        self.lowest != (range % 2 == 1)
     }
 
     pub(super) fn meet(&self, from: Option<i64>, to: Option<i64>) -> bool {
         let first = from.map_or(0, |from| self.cuts.partition_point(|&cut| cut <= from));
         let last = to.map_or(self.cuts.len(), |to| self.cuts.partition_point(|&cut| cut < to));
-        self.inside[first..=last].contains(&true)
+        first < last || self.inside(first)
     }
 
     /// Whether the set holds no integer.
     pub fn is_empty(&self) -> bool {
-        self.inside == [false]
+        self.cuts.is_empty() && !self.lowest
     }
 
     /// Whether the set holds every integer.
     pub fn is_all(&self) -> bool {
-        self.inside == [true]
+        self.cuts.is_empty() && self.lowest
     }
 
     /// The set as half-open ranges `[from, to)` in order, `i64::MIN` and `i64::MAX` standing for no bound.
     pub fn ranges(&self) -> Vec<(i64, i64)> {
-        let bounds: Vec<i64> = std::iter::once(i64::MIN).chain(self.cuts.iter().copied()).chain(std::iter::once(i64::MAX)).collect();
-        self.inside.iter().enumerate().filter(|(_, inside)| **inside).map(|(at, _)| (bounds[at], bounds[at + 1])).collect()
+        let from = |at: usize| at.checked_sub(1).map_or(i64::MIN, |at| self.cuts[at]);
+        let to = |at: usize| self.cuts.get(at).copied().unwrap_or(i64::MAX);
+        (0..=self.cuts.len()).filter(|&at| self.inside(at)).map(|at| (from(at), to(at))).collect()
     }
 
-    /// The integers this set leaves out, where it is every integer but a few: what a writer spells as one clause of
-    /// `!=`, since a set of several ranges spelled a range at a time multiplies with every other variable of its clause.
+    /// The integers this set leaves out, where they are 1 to 64 and neither the lowest nor the highest
+    /// `i32` is among them: such a set is shortest written with `!=`.
     pub fn holes(&self) -> Option<Vec<i64>> {
         let missing = self.complement().ranges();
         let bounded = missing.iter().all(|(from, to)| *from != i64::MIN && *to != i64::MAX);
         (!missing.is_empty() && bounded && missing.iter().map(|(from, to)| to - from).sum::<i64>() <= FEW).then(|| missing.iter().flat_map(|(from, to)| *from..*to).collect())
     }
 
-    /// The set as terms on `variable`, as alternatives: every integer but a few one clause of `!=` ([`Self::holes`]),
-    /// a few values one `==` each, and a wider range `<`, `>=` or both. Every integer is one empty alternative, and no
-    /// integer none.
+    /// The set as clauses about `variable`, any of which may hold. All but a few integers are one clause of `!=`
+    /// ([`Self::holes`]), a range of up to 64 is a clause of `==` for each, and a wider one is `<`, `>=` or both. Every
+    /// integer is one empty clause, and no integer is no clause.
     pub fn spelled(&self, variable: &str) -> Vec<Vec<Term>> {
         self.spelled_by(variable, FEW)
     }
@@ -136,33 +155,26 @@ impl Values {
         out
     }
 
-    pub(super) fn from_parts(cuts: Vec<i64>, inside: Vec<bool>) -> Self {
-        Self { cuts, inside }.held()
+    pub(super) fn from_parts(cuts: &[i64], inside: impl Fn(usize) -> bool) -> Self {
+        let turns = cuts.iter().enumerate().filter(|&(k, _)| inside(k) != inside(k + 1)).map(|(_, &cut)| cut);
+        Self::turning(turns, inside(0))
     }
 
-    fn held(self) -> Self {
-        let (lowest, highest) = (i64::from(i32::MIN), i64::from(i32::MAX));
-        let mut out = Self { cuts: Vec::new(), inside: vec![self.inside[self.cuts.partition_point(|&c| c <= lowest)]] };
-        for (k, &cut) in self.cuts.iter().enumerate().filter(|(_, &c)| c > lowest && c <= highest) {
-            if out.inside.last() != Some(&self.inside[k + 1]) {
-                out.cuts.push(cut);
-                out.inside.push(self.inside[k + 1]);
+    fn turning(cuts: impl IntoIterator<Item = i64>, mut lowest: bool) -> Self {
+        let mut held = SmallVec::new();
+        for cut in cuts {
+            match cut {
+                _ if cut <= i64::from(i32::MIN) => lowest = !lowest,
+                _ if cut <= i64::from(i32::MAX) => held.push(cut),
+                _ => {}
             }
         }
-        out
+        Self { cuts: held, lowest }
     }
 
     fn merge(&self, other: &Self, f: impl Fn(bool, bool) -> bool) -> Self {
         let (cuts, pairs) = zip(&self.cuts, &other.cuts);
-        let mut out = Self { cuts: Vec::with_capacity(cuts.len()), inside: vec![f(self.inside[pairs[0].0], other.inside[pairs[0].1])] };
-        for (&cut, &(x, y)) in cuts.iter().zip(&pairs[1..]) {
-            let inside = f(self.inside[x], other.inside[y]);
-            if out.inside.last() != Some(&inside) {
-                out.cuts.push(cut);
-                out.inside.push(inside);
-            }
-        }
-        out
+        Self::from_parts(&cuts, |k| f(self.inside(pairs[k].0), other.inside(pairs[k].1)))
     }
 }
 

@@ -2,6 +2,11 @@
 name = "tacet"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["condition", "decision-diagram", "bdd", "boolean", "logic"]
+categories = ["data-structures", "algorithms", "mathematics"]
 description = "Conditions over named whole numbers, and functions of them, each meaning held as one canonical decision diagram"
 license.workspace = true
 publish.workspace = true
@@ -23,6 +28,19 @@ fx-hash.workspace = true
 [dev-dependencies]
 serde_json.workspace = true
 postcard.workspace = true
+# What a piece of work asks of the heap, counted by a benchmark.
+allocation-counter.workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "diagrams"
+harness = false
+
+[[bench]]
+name = "allocations"
+harness = false

@@ -63,7 +63,8 @@ fn made<T: Clone + Eq + Hash>(nodes: Vec<In<T>>) -> Option<Diagram<T>> {
             In::Test(name, cuts, kids) => {
                 let var = folded(&name);
                 let to: Vec<(u32, Option<Var>)> = kids.iter().map(|&kid| had.get(kid as usize).copied()).collect::<Option<_>>()?;
-                let ordered = cuts.windows(2).all(|two| two[0] < two[1]) && to.iter().all(|(_, under)| under.is_none_or(|under| var < under));
+                let held = cuts.iter().all(|&cut| cut > i64::from(i32::MIN) && cut <= i64::from(i32::MAX));
+                let ordered = held && cuts.windows(2).all(|two| two[0] < two[1]) && to.iter().all(|(_, under)| under.is_none_or(|under| var < under));
                 if cuts.is_empty() || kids.len() != cuts.len() + 1 || !ordered {
                     return None;
                 }

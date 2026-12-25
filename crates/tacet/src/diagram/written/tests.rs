@@ -29,6 +29,7 @@ fn nodes_that_are_no_diagram_are_refused() {
         (vec![leaf(true), test("a", &[1], &[0, 1])], "a test of itself"),
         (vec![leaf(true), leaf(false), test("a", &[2, 1], &[0, 1, 0])], "cuts out of order"),
         (vec![leaf(true), leaf(false), test("a", &[1], &[0])], "a range that leads nowhere"),
+        (vec![leaf(true), leaf(false), test("a", &[1 << 31], &[0, 1])], "a cut no value lies past"),
         (vec![leaf(true), leaf(false), test("a", &[1], &[0, 1]), test("b", &[1], &[0, 2])], "names out of order"),
     ] {
         assert!(!read(nodes.into()), "{why}");

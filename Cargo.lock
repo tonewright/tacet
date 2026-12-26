@@ -31,7 +31,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "fx-hash"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "itoa"
@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "tacet"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "allocation-counter",
  "fx-hash",

@@ -2,7 +2,7 @@
 
 Timings kept for comparison, newest first. [Performance](PERFORMANCE.md) says how to take them.
 
-## Faster joins, after 0.2
+## Faster joins, in 0.2.1
 
 What [a comparison with OxiDD](OXIDD.md) showed to be slow, beside 0.2 (`174d99b`). Each ratio is the least of three runs, and
 all of 200,000 random pairs answered alike.

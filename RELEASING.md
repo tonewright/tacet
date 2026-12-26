@@ -16,8 +16,8 @@ belong to others there.
 
 ## Make a version
 
-1. Set `version` in [Cargo.toml](Cargo.toml), then refresh both lockfiles with `cargo check --workspace` and
-   `cargo check --manifest-path fuzz/Cargo.toml`.
+1. Set `version` in [Cargo.toml](Cargo.toml), then refresh the three lockfiles: `cargo check --workspace`, and
+   `cargo update -p tacet -p fx-hash` with `--manifest-path fuzz/Cargo.toml` and with `--manifest-path compare/Cargo.toml`.
 2. Give the version a heading in the [changelog](CHANGELOG.md): `## ` and the number, nothing else.
 3. Run [the checks](CONTRIBUTING.md#checks), then try the commit in each user.
 4. Merge it to `main`, and wait until **Check Tacet** is green on that commit.

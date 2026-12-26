@@ -1,6 +1,6 @@
 # Code of conduct
 
-**Status:** built, 2026-12-25. It applies wherever the project is discussed, and to everybody alike.
+This applies wherever the project is discussed, and to everybody alike.
 
 Be kind and assume good faith. Criticise the work, not the person. Bring evidence, ask when something is unclear, and give
 others credit. Everybody is welcome, whatever their background, identity, language or experience.
@@ -8,7 +8,10 @@ others credit. Everybody is welcome, whatever their background, identity, langua
 Harassment, discrimination, threats, unwanted sexual attention, personal attacks, retaliation and sharing somebody's
 private information are not allowed.
 
-Report a problem privately to an owner of the Tonewright organisation, through the contact given on its GitHub page or one
-you already have. If it is about that owner, tell another. Only those who handle the report see it. They hear both sides,
-and may ask for a change, remove content, or end somebody's access. Another owner can review the decision. The owners are
-held to the same rules.
+Report abuse on GitHub
+[to GitHub itself](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam), above
+all where it is about an owner, or where asking in the open would put you at risk. To reach the project,
+[ask for a private contact](https://github.com/tonewright/tacet/issues/new?template=contact.md) without saying why, as that
+request can be seen by everybody who can read the repository. What you then tell us is seen only by those who handle it.
+They hear both sides, and may ask for a change, remove content, or end somebody's access. Another owner can review the
+decision. The owners are held to the same rules.

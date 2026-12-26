@@ -1,6 +1,6 @@
 # Conditions you did not write
 
-**Status:** built, 2026-12-25. What untrusted conditions can cost, what `limited` bounds, and what stays the caller's.
+What untrusted conditions can cost, what `limited` bounds, and what stays the caller's.
 
 A diagram can double in size with each term. A few lines of text can ask for one that no machine can hold.
 

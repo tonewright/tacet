@@ -1,6 +1,6 @@
 # Contributing to Tacet
 
-**Status:** built, 2026-12-25. How to try a change, the checks it passes and how its commit is written.
+How to try a change, the checks it passes and how its commit is written.
 
 Thank you for helping. Follow the [code of conduct](CODE_OF_CONDUCT.md), and report a security issue
 [privately](SECURITY.md).
@@ -21,7 +21,7 @@ cargo doc --locked --workspace --all-features --no-deps
 cargo run --locked --example workflows
 ```
 
-The tests also run every example in the docs, and hold the sizes, licence headers, links and status lines.
+The tests also run every example in the docs, and hold the sizes, licence headers and links.
 
 | A change of | Also runs |
 | :--- | :--- |

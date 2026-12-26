@@ -1,6 +1,6 @@
 # What belongs in Tacet
 
-**Status:** built, 2026-12-25. What the library owns, what its users own, and when something moves between them.
+What the library owns, what its users own, and when something moves between them.
 
 | Subject | Owner |
 | :--- | :--- |

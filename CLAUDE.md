@@ -1,6 +1,6 @@
 # Working in Tacet
 
-**Status:** built, 2026-12-25. The rules of this repository, for people and agents alike.
+The rules of this repository, for people and agents alike.
 
 Tacet holds conditions over named whole numbers and the functions of them. Search [the index](DECISIONS.md) for a subject
 and read its document before changing it. [What belongs here](docs/BOUNDARIES.md) comes before anything new, and a new
@@ -27,7 +27,7 @@ crate is the owner's to decide.
 - **Dependencies are few and named once**, in the root manifest. Everything a reader of conditions does not need is a
   feature, off by default.
 
-`cargo test` holds the sizes, the licence headers and the docs' status, length and links.
+`cargo test` holds the sizes, the licence headers and the docs' length and links.
 
 ## Working
 

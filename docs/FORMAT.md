@@ -1,6 +1,6 @@
 # Stored form
 
-**Status:** built, 2026-12-25. How conditions, diagrams and rows are written with the `serde` feature, and what reading refuses.
+How conditions, diagrams and rows are written with the `serde` feature, and what reading refuses.
 
 ## A condition
 

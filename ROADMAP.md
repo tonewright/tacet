@@ -1,12 +1,11 @@
 # Roadmap
 
-**Status:** partly built, 2026-12-25. What is left before the repository is opened, and what may come after.
+What is left before the repository is opened, and what may come after.
 
 ## Before opening
 
 - The owner's review of the history and settings, and a private way to report a security issue
   ([the steps](RELEASING.md#before-the-repository-is-opened)).
-- The users moved to 0.2 and their own tests run on it.
 
 ## After
 

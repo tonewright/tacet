@@ -1,6 +1,6 @@
 # What an operation costs
 
-**Status:** built, 2026-12-25. What each operation costs, how to keep a program fast, and how to measure a change.
+What each operation costs, how to keep a program fast, and how to measure a change.
 
 A diagram's *size* is how many tests it holds (`Diagram::size`). Most costs grow with it.
 

@@ -1,6 +1,6 @@
 # Where the code comes from
 
-**Status:** record, 2026-12-25. The sources Tacet was made from, and their licences.
+The sources Tacet was made from, and their licences.
 
 | Source | What was taken |
 | :--- | :--- |

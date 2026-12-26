@@ -1,6 +1,6 @@
 # Changelog
 
-**Status:** record, 2026-12-25. What a user of the library notices in each version, newest first.
+What a user of the library notices in each version, newest first.
 
 ## 0.2.0
 

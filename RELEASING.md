@@ -1,6 +1,6 @@
 # Releasing
 
-How a version is made, and what comes before the repository is opened.
+What a version promises, and how one is made.
 
 A version is a Git tag. Nothing is published to crates.io: `publish = false` stays, and the names `tacet` and `fx-hash`
 belong to others there.
@@ -25,15 +25,3 @@ belong to others there.
    `v<number>` with the changelog's text.
 
 A mistake is corrected by a new version. A tag never moves.
-
-## Before the repository is opened
-
-Opening it is the owner's decision, and no workflow does it.
-
-1. Read every branch, tag and commit message for what should stay private: names, addresses, paths, other projects. A
-   change at the tip leaves the history as it is.
-2. Read the issues, pull requests, releases, and the logs and artifacts of **Actions** the same way.
-3. Turn on private vulnerability reporting, and try it from another account. See that
-   [SECURITY](SECURITY.md) and the [code of conduct](CODE_OF_CONDUCT.md) name a contact that works.
-4. Clone it fresh on a machine that has none of the owner's projects, and run [the checks](CONTRIBUTING.md#checks).
-5. After opening it, follow every link in the [README](README.md) while signed out.

@@ -13,5 +13,5 @@ Every document and what it settles. Read the one on a subject before changing it
 | [Dependencies](docs/DEPENDENCIES.md) | each dependency and why |
 | [Provenance](docs/PROVENANCE.md) | where the code comes from |
 | [Changelog](CHANGELOG.md) | what changed for a user |
-| [Releasing](RELEASING.md) | versions, and the steps before the repository is opened |
+| [Releasing](RELEASING.md) | what a version promises, and how one is made |
 | [Roadmap](ROADMAP.md) | what is left to do |

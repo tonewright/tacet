@@ -21,6 +21,7 @@ pub(super) struct Index {
     slots: Vec<Slot>,
     used: usize,
     held: usize,
+    likely: usize,
 }
 
 impl Index {
@@ -53,10 +54,15 @@ impl Index {
         self.held += 1;
     }
 
+    // An index that outgrows what it has takes room for `count` at once, so a small answer pays nothing for a large guess.
+    pub(super) fn expect(&mut self, count: usize) {
+        self.likely = (count * 2 + 1).next_power_of_two();
+    }
+
     fn widen(&mut self) {
         let had: Vec<Slot> = self.slots[..self.used].iter().copied().filter(|slot| slot.at != NONE).collect();
         self.slots[..self.used].fill(EMPTY);
-        self.used = (self.used * 2).max(FIRST);
+        self.used = (self.used * 2).max(FIRST).max(self.likely);
         if self.slots.len() < self.used {
             self.slots.resize(self.used, EMPTY);
         }
@@ -80,6 +86,6 @@ impl Index {
         } else if self.held > 0 {
             self.slots[..self.used].fill(EMPTY);
         }
-        (self.used, self.held) = (need.min(self.slots.len()), 0);
+        (self.used, self.held, self.likely) = (need.min(self.slots.len()), 0, 0);
     }
 }

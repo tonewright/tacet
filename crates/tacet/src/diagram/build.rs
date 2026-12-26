@@ -10,6 +10,7 @@ use smallvec::SmallVec;
 use crate::limit::Steps;
 
 use super::index::Index;
+use super::leaves::Leaves;
 use super::{lone, sealed, Body, Diagram, Node, Repr, Set, Src, Var, View};
 
 #[derive(Default)]
@@ -33,12 +34,12 @@ struct Scratch {
 }
 
 impl Scratch {
-    fn set(&mut self, var: Var) -> u32 {
-        let same = |set: &Set| set.var == var && set.cuts(&self.cuts) == &*self.cut;
+    fn set(&mut self, var: Var, cut: &[i64]) -> u32 {
+        let same = |set: &Set| set.var == var && set.cuts(&self.cuts) == cut;
         let hash = |var: Var, cut: &[i64]| FxBuild::default().hash_one((var, cut));
         let found = match self.sets.len() > FEW {
             false => self.sets.iter().position(same).map(|at| at as u32),
-            true => self.met.find(hash(var, &self.cut), |at| same(&self.sets[at as usize])),
+            true => self.met.find(hash(var, cut), |at| same(&self.sets[at as usize])),
         };
         if let Some(at) = found {
             return at;
@@ -50,10 +51,26 @@ impl Scratch {
             }
         }
         if self.sets.len() >= FEW {
-            self.met.add(hash(var, &self.cut), at);
+            self.met.add(hash(var, cut), at);
         }
-        self.sets.push(Set { var, cuts: self.cuts.len() as u32, n: self.cut.len() as u32 });
-        self.cuts.extend_from_slice(&self.cut);
+        self.sets.push(Set { var, cuts: self.cuts.len() as u32, n: cut.len() as u32 });
+        self.cuts.extend_from_slice(cut);
+        at
+    }
+
+    fn test(&mut self, set: u32, kid: &[u32]) -> u32 {
+        let hash = FxBuild::default().hash_one((set, kid));
+        let same = |at: u32| {
+            let node = self.nodes[at as usize];
+            node.set == set && &self.kids[node.at as usize..node.at as usize + kid.len()] == kid
+        };
+        if let Some(at) = self.tests.find(hash, same) {
+            return at;
+        }
+        let at = self.nodes.len() as u32;
+        self.nodes.push(Node { set, at: self.kids.len() as u32 });
+        self.kids.extend_from_slice(kid);
+        self.tests.add(hash, at);
         at
     }
 }
@@ -65,6 +82,7 @@ thread_local! {
 }
 
 const FEW: usize = 8;
+const MANY: u32 = 1 << 12;
 
 pub(super) struct Builder<T> {
     leaves: SmallVec<[(T, u32); 4]>,
@@ -77,9 +95,14 @@ impl<T: Clone + Eq + Hash> Builder<T> {
         Self { leaves: SmallVec::new(), scratch }
     }
 
-    pub(super) fn expecting(leaves: usize) -> Self {
+    pub(super) fn expect(&mut self, leaves: usize) {
+        self.leaves.reserve(leaves);
+    }
+
+    /// For an answer likely to have about as many nodes as the larger of what it is made of.
+    pub(super) fn beside(a: u32, b: u32) -> Self {
         let mut out = Self::new();
-        out.leaves.reserve(leaves);
+        out.scratch.tests.expect(a.max(b).min(MANY) as usize);
         out
     }
 
@@ -107,34 +130,29 @@ impl<T: Clone + Eq + Hash> Builder<T> {
     }
 
     pub(super) fn test(&mut self, var: Var, cuts: &[i64], kids: &[u32]) -> u32 {
-        let s = &mut self.scratch;
-        s.cut.clear();
-        s.kid.clear();
-        s.kid.push(kids[0]);
-        for (&cut, &kid) in cuts.iter().zip(&kids[1..]) {
-            if s.kid.last() != Some(&kid) {
-                s.cut.push(cut);
-                s.kid.push(kid);
+        if kids.len() > 1 && kids.windows(2).all(|two| two[0] != two[1]) {
+            let set = self.scratch.set(var, cuts);
+            return self.scratch.test(set, kids);
+        }
+        let (mut cut, mut kid) = (std::mem::take(&mut self.scratch.cut), std::mem::take(&mut self.scratch.kid));
+        cut.clear();
+        kid.clear();
+        kid.push(kids[0]);
+        for (&at, &next) in cuts.iter().zip(&kids[1..]) {
+            if kid.last() != Some(&next) {
+                cut.push(at);
+                kid.push(next);
             }
         }
-        if s.kid.len() == 1 {
-            return s.kid[0];
-        }
-        let set = s.set(var);
-        let hash = FxBuild::default().hash_one((set, &s.kid));
-        let Scratch { nodes, kids, kid, .. } = &**s;
-        let same = |at: u32| {
-            let node = nodes[at as usize];
-            node.set == set && kids[node.at as usize..node.at as usize + kid.len()] == **kid
+        let made = match kid[..] {
+            [one] => one,
+            _ => {
+                let set = self.scratch.set(var, &cut);
+                self.scratch.test(set, &kid)
+            }
         };
-        if let Some(at) = s.tests.find(hash, same) {
-            return at;
-        }
-        let at = s.nodes.len() as u32;
-        s.nodes.push(Node { set, at: s.kids.len() as u32 });
-        s.kids.extend_from_slice(&s.kid);
-        s.tests.add(hash, at);
-        at
+        (self.scratch.cut, self.scratch.kid) = (cut, kid);
+        made
     }
 
     pub(super) fn finish(mut self, root: u32) -> Diagram<T> {
@@ -148,7 +166,7 @@ impl<T: Clone + Eq + Hash> Builder<T> {
         let mut values: SmallVec<[Option<T>; 4]> = std::mem::take(&mut self.leaves).into_iter().map(|(leaf, _)| Some(leaf)).collect();
         s.renumbered.resize(s.nodes.len(), u32::MAX);
         s.reset.resize(s.sets.len(), u32::MAX);
-        let mut leaves: Vec<T> = Vec::with_capacity(values.len());
+        let mut leaves: SmallVec<[T; 2]> = SmallVec::with_capacity(values.len());
         s.stack.push((root, false));
         while let Some((at, expanded)) = s.stack.pop() {
             if s.renumbered[at as usize] != u32::MAX {
@@ -183,7 +201,7 @@ impl<T: Clone + Eq + Hash> Builder<T> {
                 s.out_kids.push(s.renumbered[s.kids[kid] as usize]);
             }
         }
-        let made = Repr { nodes: s.out.as_slice().into(), kids: s.out_kids.as_slice().into(), sets: s.out_sets.as_slice().into(), cuts: s.out_cuts.as_slice().into(), leaves: leaves.into() };
+        let made = Repr { nodes: s.out.as_slice().into(), kids: s.out_kids.as_slice().into(), sets: s.out_sets.as_slice().into(), cuts: s.out_cuts.as_slice().into(), leaves: Leaves::of(leaves) };
         given(held);
         sealed(made)
     }
@@ -202,15 +220,15 @@ impl<T: Clone + Eq + Hash> Builder<T> {
         if s.nodes[root as usize].set == Node::LEAF {
             return self.finish(root);
         }
-        let leaves = std::mem::take(&mut self.leaves).into_iter().map(|(leaf, _)| leaf).collect();
+        let leaves = Leaves::of(std::mem::take(&mut self.leaves).into_iter().map(|(leaf, _)| leaf));
         let s = self.scratch;
         let made = Repr { nodes: s.nodes.as_slice().into(), kids: s.kids.as_slice().into(), sets: s.sets.as_slice().into(), cuts: s.cuts.as_slice().into(), leaves };
         given(s);
         sealed(made)
     }
 
-    pub(super) fn copied(&mut self, from: Src<'_, T>, at: u32, (done, steps): (&mut Singles, &mut Steps)) -> u32 {
-        if let Some(had) = done.get(at) {
+    pub(super) fn copied(&mut self, from: &Src<'_, T>, at: u32, (done, steps): (&mut Copied, &mut Steps)) -> u32 {
+        if let Some(had) = done.made.get(at) {
             return had;
         }
         let made = match from.node(at) {
@@ -219,10 +237,16 @@ impl<T: Clone + Eq + Hash> Builder<T> {
                 steps.down(kids.len());
                 let kids: SmallVec<[u32; 8]> = kids.iter().map(|&k| self.copied(from, k, (done, steps))).collect();
                 steps.up();
-                self.test(var, cuts, &kids)
+                // What is copied is reduced, so no two of its parts become one here.
+                let set = done.sets.get(from.set(at)).unwrap_or_else(|| {
+                    let set = self.scratch.set(var, cuts);
+                    done.sets.insert(from.set(at), set);
+                    set
+                });
+                self.scratch.test(set, &kids)
             }
         };
-        done.insert(at, made);
+        done.made.insert(at, made);
         made
     }
 }
@@ -237,6 +261,18 @@ pub(super) fn emptied<K: Eq + Hash, V>(map: &mut FxMap<K, V>) {
     map.clear();
     if map.capacity() > 4 * used {
         map.shrink_to(used);
+    }
+}
+
+/// What each node and each set of one diagram became in another.
+pub(super) struct Copied {
+    made: Singles,
+    sets: Singles,
+}
+
+impl Copied {
+    pub(super) fn none() -> Self {
+        Self { made: Singles::taken(), sets: Singles::taken() }
     }
 }
 

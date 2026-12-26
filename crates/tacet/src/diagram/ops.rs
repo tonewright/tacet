@@ -4,13 +4,13 @@
 use std::cell::RefCell;
 use std::hash::Hash;
 
-use fx_hash::FxMap;
+use fx_hash::{FxMap, FxSet};
 use smallvec::SmallVec;
 
 use crate::limit::Steps;
 
 use super::build::{emptied, zip, Builder, Singles};
-use super::{folded, Diagram, Src, Var, View};
+use super::{folded, sealed, unchanged, Body, Diagram, Repr, Src, Var, View};
 
 type Spare<K> = RefCell<Vec<FxMap<K, u32>>>;
 type Pool<K> = std::thread::LocalKey<Spare<K>>;
@@ -34,25 +34,39 @@ fn given<K: Eq + Hash>(pool: &'static Pool<K>, mut map: FxMap<K, u32>) {
     });
 }
 
-pub(super) struct Seen(FxMap<(u32, u32), u32>);
+// Most questions meet a few pairs, which are looked through faster than a map is taken and cleared.
+#[derive(Default)]
+pub(super) struct Seen {
+    few: SmallVec<[(u32, u32); 8]>,
+    many: Option<FxMap<(u32, u32), u32>>,
+}
 
 impl Seen {
-    pub(super) fn taken() -> Self {
-        Self(taken(&PAIRS))
-    }
-
     pub(super) fn holds(&self, i: u32, j: u32) -> bool {
-        self.0.contains_key(&(i, j))
+        match &self.many {
+            Some(many) => many.contains_key(&(i, j)),
+            None => self.few.contains(&(i, j)),
+        }
     }
 
     pub(super) fn add(&mut self, i: u32, j: u32) {
-        self.0.insert((i, j), 0);
+        if let Some(many) = &mut self.many {
+            many.insert((i, j), 0);
+        } else if self.few.len() < self.few.inline_size() {
+            self.few.push((i, j));
+        } else {
+            let mut many = taken(&PAIRS);
+            many.extend(self.few.drain(..).chain([(i, j)]).map(|pair| (pair, 0)));
+            self.many = Some(many);
+        }
     }
 }
 
 impl Drop for Seen {
     fn drop(&mut self) {
-        given(&PAIRS, std::mem::take(&mut self.0));
+        if let Some(many) = self.many.take() {
+            given(&PAIRS, many);
+        }
     }
 }
 
@@ -65,15 +79,28 @@ pub(super) fn first(a: Option<Var>, b: Option<Var>) -> Option<Var> {
 }
 
 pub(super) fn map<T, U: Clone + Eq + Hash>(d: &Diagram<T>, f: &impl Fn(&T) -> U) -> Diagram<U> {
-    let src = d.src();
-    if let Src::Leaf(leaf) = src {
-        return Diagram::leaf(f(leaf));
+    match &d.body {
+        Body::Leaf(leaf) => Diagram::leaf(f(leaf)),
+        Body::Graph(repr) => relabelled(d, |at| f(&repr.leaves[at])),
     }
+}
+
+/// Each leaf replaced by what `label` gives for its place in [`Diagram::leaves`].
+pub(super) fn relabelled<T, U: Clone + Eq + Hash>(d: &Diagram<T>, label: impl Fn(usize) -> U) -> Diagram<U> {
+    let Body::Graph(repr) = &d.body else { return Diagram::leaf(label(0)) };
+    let labels: Vec<U> = (0..repr.leaves.len()).map(label).collect();
+    if labels.iter().all(|one| *one == labels[0]) {
+        return Diagram::leaf(labels[0].clone());
+    }
+    if distinct(&labels) {
+        return sealed(Repr { nodes: repr.nodes.clone(), kids: repr.kids.clone(), sets: repr.sets.clone(), cuts: repr.cuts.clone(), leaves: labels.into() });
+    }
+    let (src, mut labels) = (d.src(), labels.into_iter());
     let mut out = Builder::new();
     let mut made: Vec<u32> = Vec::with_capacity(src.len() as usize);
     for at in 0..src.len() {
         let kid = match src.node(at) {
-            View::Leaf(leaf) => out.leaf(f(leaf)),
+            View::Leaf(_) => out.leaf(labels.next().expect("nodes hold their leaves in order")),
             View::Test { var, cuts, kids } => {
                 let kids: SmallVec<[u32; 8]> = kids.iter().map(|&k| made[k as usize]).collect();
                 out.test(var, cuts, &kids)
@@ -82,6 +109,16 @@ pub(super) fn map<T, U: Clone + Eq + Hash>(d: &Diagram<T>, f: &impl Fn(&T) -> U)
         made.push(kid);
     }
     out.finish_in_order(made[d.root() as usize])
+}
+
+fn distinct<T: Eq + Hash>(all: &[T]) -> bool {
+    match all.len() > 8 {
+        false => all.iter().enumerate().all(|(at, one)| !all[..at].contains(one)),
+        true => {
+            let mut met = FxSet::default();
+            all.iter().all(|one| met.insert(one))
+        }
+    }
 }
 
 pub(super) fn renamed<T: Clone + Eq + Hash>(d: &Diagram<T>, rename: &impl Fn(&str) -> String) -> Option<Diagram<T>> {
@@ -193,8 +230,10 @@ where
             at
         }
     }
-    if let (Some(x), Some(y)) = (a.constant(), b.constant()) {
-        return Diagram::leaf(f(x, y));
+    match (a.constant(), b.constant()) {
+        (Some(x), _) => return map(b, &|y| f(x, y)),
+        (_, Some(y)) => return map(a, &|x| f(x, y)),
+        _ => {}
     }
     let mut run = Apply { a: a.src(), b: b.src(), f, out: Builder::new(), done: taken(&PAIRS), steps: Steps::begin() };
     let root = run.go(a.root(), b.root());
@@ -237,6 +276,9 @@ pub(super) fn joined(a: &Diagram<bool>, b: &Diagram<bool>, ends: bool) -> Diagra
             self.done.insert((i, j), at);
             at
         }
+    }
+    if let Some(same) = unchanged::joined(a, b, ends) {
+        return same.clone();
     }
     let mut run = Join { a: a.src(), b: b.src(), ends, out: Builder::new(), done: taken(&PAIRS), copied: [Singles::taken(), Singles::taken()], steps: Steps::begin() };
     let root = run.go(a.root(), b.root());
@@ -286,7 +328,10 @@ pub(super) fn ite<C, T: Clone + Eq + Hash>(c: &Diagram<C>, side: &impl Fn(&C) ->
             at
         }
     }
-    let mut run = Ite { c: c.src(), side, a: a.src(), b: b.src(), out: Builder::new(), done: taken(&TRIPLES), copied: [Singles::taken(), Singles::taken()], steps: Steps::begin() };
+    if let Some(same) = unchanged::chosen(c, side, a, b) {
+        return same.clone();
+    }
+    let mut run = Ite { c: c.src(), side, a: a.src(), b: b.src(), out: Builder::expecting((a.leaves().size_hint().0 + b.leaves().size_hint().0).min(256)), done: taken(&TRIPLES), copied: [Singles::taken(), Singles::taken()], steps: Steps::begin() };
     let root = run.go(c.root(), a.root(), b.root());
     given(&TRIPLES, run.done);
     run.out.finish_in_order(root)
@@ -294,7 +339,7 @@ pub(super) fn ite<C, T: Clone + Eq + Hash>(c: &Diagram<C>, side: &impl Fn(&C) ->
 
 type Zipped3 = (SmallVec<[i64; 8]>, SmallVec<[(u32, u32, u32); 9]>);
 
-fn zip3(a: &[i64], b: &[i64], c: &[i64]) -> Zipped3 {
+pub(super) fn zip3(a: &[i64], b: &[i64], c: &[i64]) -> Zipped3 {
     let (mut cuts, mut triples) = (SmallVec::new(), SmallVec::new());
     let (mut x, mut y, mut z) = (0, 0, 0);
     loop {

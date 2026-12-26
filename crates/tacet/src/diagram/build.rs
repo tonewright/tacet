@@ -59,7 +59,8 @@ impl Scratch {
 }
 
 thread_local! {
-    static SPARE: RefCell<Vec<Scratch>> = const { RefCell::new(Vec::new()) };
+    #[expect(clippy::vec_box, reason = "every operation takes one and gives it back, a pointer in place of 400 bytes")]
+    static SPARE: RefCell<Vec<Box<Scratch>>> = const { RefCell::new(Vec::new()) };
     static SINGLES: RefCell<Vec<Vec<u32>>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -67,13 +68,19 @@ const FEW: usize = 8;
 
 pub(super) struct Builder<T> {
     leaves: SmallVec<[(T, u32); 4]>,
-    scratch: Scratch,
+    scratch: Box<Scratch>,
 }
 
 impl<T: Clone + Eq + Hash> Builder<T> {
     pub(super) fn new() -> Self {
         let scratch = SPARE.with(|spare| spare.borrow_mut().pop()).unwrap_or_default();
         Self { leaves: SmallVec::new(), scratch }
+    }
+
+    pub(super) fn expecting(leaves: usize) -> Self {
+        let mut out = Self::new();
+        out.leaves.reserve(leaves);
+        out
     }
 
     pub(super) fn leaf(&mut self, value: T) -> u32 {
@@ -115,7 +122,7 @@ impl<T: Clone + Eq + Hash> Builder<T> {
         }
         let set = s.set(var);
         let hash = FxBuild::default().hash_one((set, &s.kid));
-        let Scratch { nodes, kids, kid, .. } = &*s;
+        let Scratch { nodes, kids, kid, .. } = &**s;
         let same = |at: u32| {
             let node = nodes[at as usize];
             node.set == set && kids[node.at as usize..node.at as usize + kid.len()] == **kid
@@ -131,16 +138,17 @@ impl<T: Clone + Eq + Hash> Builder<T> {
     }
 
     pub(super) fn finish(mut self, root: u32) -> Diagram<T> {
-        let mut s = std::mem::take(&mut self.scratch);
+        let mut held = self.scratch;
+        let s = &mut *held;
         let top = s.nodes[root as usize];
         if top.set == Node::LEAF {
-            given(s);
+            given(held);
             return lone(self.leaves.swap_remove(top.at as usize).0);
         }
-        let mut held: SmallVec<[Option<T>; 4]> = std::mem::take(&mut self.leaves).into_iter().map(|(leaf, _)| Some(leaf)).collect();
+        let mut values: SmallVec<[Option<T>; 4]> = std::mem::take(&mut self.leaves).into_iter().map(|(leaf, _)| Some(leaf)).collect();
         s.renumbered.resize(s.nodes.len(), u32::MAX);
         s.reset.resize(s.sets.len(), u32::MAX);
-        let mut leaves: Vec<T> = Vec::with_capacity(held.len());
+        let mut leaves: Vec<T> = Vec::with_capacity(values.len());
         s.stack.push((root, false));
         while let Some((at, expanded)) = s.stack.pop() {
             if s.renumbered[at as usize] != u32::MAX {
@@ -150,7 +158,7 @@ impl<T: Clone + Eq + Hash> Builder<T> {
             if node.set == Node::LEAF {
                 s.renumbered[at as usize] = s.out.len() as u32;
                 s.out.push(Node { set: Node::LEAF, at: leaves.len() as u32 });
-                leaves.extend(held[node.at as usize].take());
+                leaves.extend(values[node.at as usize].take());
                 continue;
             }
             let set = s.sets[node.set as usize];
@@ -176,7 +184,7 @@ impl<T: Clone + Eq + Hash> Builder<T> {
             }
         }
         let made = Repr { nodes: s.out.as_slice().into(), kids: s.out_kids.as_slice().into(), sets: s.out_sets.as_slice().into(), cuts: s.out_cuts.as_slice().into(), leaves: leaves.into() };
-        given(s);
+        given(held);
         sealed(made)
     }
 
@@ -195,7 +203,7 @@ impl<T: Clone + Eq + Hash> Builder<T> {
             return self.finish(root);
         }
         let leaves = std::mem::take(&mut self.leaves).into_iter().map(|(leaf, _)| leaf).collect();
-        let s = std::mem::take(&mut self.scratch);
+        let s = self.scratch;
         let made = Repr { nodes: s.nodes.as_slice().into(), kids: s.kids.as_slice().into(), sets: s.sets.as_slice().into(), cuts: s.cuts.as_slice().into(), leaves };
         given(s);
         sealed(made)
@@ -264,7 +272,7 @@ impl Drop for Singles {
     }
 }
 
-fn given(mut s: Scratch) {
+fn given(mut s: Box<Scratch>) {
     s.nodes.clear();
     s.kids.clear();
     s.sets.clear();

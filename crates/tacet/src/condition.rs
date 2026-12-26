@@ -272,7 +272,8 @@ impl Condition {
     pub fn holds(&self, state: &BTreeMap<String, i32>) -> bool {
         let first = self.meaning.known.get().is_none() && !self.meaning.asked.swap(true, Ordering::Relaxed);
         let Some(clauses) = self.clauses.get().filter(|_| first) else { return *self.meaning().at_state(state) };
-        clauses.iter().any(|clause| clause.iter().all(|t| t.compare.holds(diagram::read(state, &t.variable), t.value)))
+        let state = diagram::State::of(state);
+        clauses.iter().any(|clause| clause.iter().all(|t| t.compare.holds(state.read(&t.variable), t.value)))
     }
 
     /// Where both hold. Clauses are joined pair by pair, and one that another makes needless is dropped. The answer is

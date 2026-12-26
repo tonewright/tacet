@@ -1,6 +1,37 @@
 # Benchmark record
 
-**Status:** record, 2026-12-25. Timings kept for comparison, newest first. [Performance](PERFORMANCE.md) says how to take them.
+**Status:** record, 2026-12-26. Timings kept for comparison, newest first. [Performance](PERFORMANCE.md) says how to take them.
+
+## Less copying, before 0.2 was released
+
+The next change beside commit `c6f0bdc`, taken as below. Each ratio is the least of three runs. The answers of 200,000 random
+pairs, and of a real program's whole sample, were the same.
+
+| Work | Before / after |
+| :--- | ---: |
+| A condition applied again to 1,022 tests | 533× |
+| 3,000 leaves bound to two answers | 74× |
+| Asked at a state without its names | 2.0× |
+| Select by a wide diagram | 1.35× |
+| One term | 1.31× |
+| 30 rows within a condition | 1.12× |
+| 64 regions | 1.12× |
+| And of two terms | 1.07× |
+
+The rest is as it was, give or take 6%, but for *asked at a state*, whose three runs were 0.89×, 0.98× and 0.94×.
+
+In a private evaluator, counting each operation over its sample showed where these came from: a third of its joins gave
+back one of their own inputs, and three bindings of 73,729 leaves to two answers took a tenth or more of all its time in
+Tacet. Least processor time of 7 alternating runs, in billions of cycles:
+
+| Input | Before | After | Change |
+| :--- | ---: | ---: | ---: |
+| 1 | 9.73 | 9.30 | −4% |
+| 2 | 4.70 | 2.20 | −53% |
+| the other 38 together | 4.05 | 4.01 | none |
+
+Tried and left out: looking further than 8 steps for an unchanged answer, which found nothing more that could be measured
+and slowed joins whose answer is new, and a flat table in place of a hash map for small joins, which saved nothing and slowed `meets`.
 
 ## 0.2 beside 0.1
 

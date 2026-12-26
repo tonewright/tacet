@@ -49,6 +49,8 @@ pub fn each(run: &mut dyn FnMut(&str, Run)) {
     run("and of 40 and 40 terms", &|| size(&low.and(&high)));
     let (wide, one) = (pairs(9), eq(0, 1));
     run("and of a term and 1,022 tests", &|| size(&one.and(&wide)));
+    let again = one.and(&wide);
+    run("a condition applied again to 1,022 tests", &|| size(&again.and(&one)));
     let (some, other) = (pairs(8), all(4..12, 1).not());
     run("or of two wide diagrams", &|| size(&some.or(&other)));
     run("whether two wide diagrams meet", &|| u64::from(some.meets(&other)));
@@ -72,6 +74,9 @@ pub fn each(run: &mut dyn FnMut(&str, Run)) {
     run("one variable fixed", &|| size(&some.fixed(&name(4), 1)));
     let ways = (0..6).fold(Diagram::leaf(0u32), |sum, i| sum.apply(&eq(i, 1), move |n, &on| n * 2 + u32::from(on)));
     run("64 leaves bound", &|| size(&ways.bind(|&n| eq(3 + n as usize % 5, (n % 4) as i32).map(|&on| n * 2 + u32::from(on)))));
+    let held = |i: usize, below: i32| first_holding((1..below).map(|value| (eq(i, value), value)), 0);
+    let many = held(0, 60).apply(&held(1, 50), |tens, units| tens * 50 + units);
+    run("3,000 leaves bound to two answers", &|| size(&many.bind(|&n| if n % 50 < 25 { b.clone() } else { Diagram::never() })));
     run("64 regions", &|| ways.regions().iter().map(|(_, region)| size(region)).sum());
     run("cover of 8 pairs", &|| some.cover(&Diagram::always()).len() as u64);
     run("a cover read back", &{

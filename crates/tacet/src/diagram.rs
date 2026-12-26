@@ -17,6 +17,7 @@ mod ops;
 mod paths;
 mod table;
 mod together;
+mod unchanged;
 mod union;
 mod values;
 #[cfg(feature = "serde")]
@@ -29,7 +30,7 @@ use std::sync::{Arc, LazyLock};
 use fx_hash::{FxBuild, FxMap};
 
 pub use cover::Cube;
-pub(crate) use names::{folded, known, read, Var};
+pub(crate) use names::{folded, known, State, Var};
 pub use paths::Step;
 pub use together::Together;
 pub use union::{Union, Unions};
@@ -97,7 +98,7 @@ impl<'a, T> Src<'a, T> {
     }
 }
 
-// Every kid stands before its parent and the root last, as `Builder::finish` numbers them: `ops::map` builds in
+// Every kid stands before its parent and the root last, as `Builder::finish` numbers them: `ops::relabelled` builds in
 // one pass over the nodes on it.
 #[derive(Debug, PartialEq, Eq, Hash)]
 struct Repr<T> {
@@ -250,10 +251,11 @@ impl<T> Diagram<T> {
 
     /// The leaf at `state`, whose names may be in any case. A variable it lacks is `0`.
     ///
-    /// A name `state` holds in lower case is found by one lookup. Any other, one it lacks included, takes a look at every
-    /// name.
+    /// A name `state` holds in lower case is found by one lookup. The first it lacks takes a look at every name, and so does
+    /// each after it where `state` has a name with a capital letter.
     pub fn at_state(&self, state: &BTreeMap<String, i32>) -> &T {
-        self.at(|name| read(state, name))
+        let state = State::of(state);
+        self.at(|name| state.read(name))
     }
 
     /// The variables this depends on, in lower case and in order.
@@ -348,27 +350,49 @@ impl<T: Clone + Eq + Hash> Diagram<T> {
 
     /// Each leaf replaced by the diagram `f` makes of it: at a state, the answer is what `f(leaf there)` gives there.
     pub fn bind<U: Clone + Eq + Hash>(&self, f: impl Fn(&T) -> Diagram<U>) -> Diagram<U> {
-        let leaves: Vec<&T> = self.leaves().collect();
-        let images: Vec<Diagram<U>> = leaves.iter().map(|leaf| f(leaf)).collect();
+        let images: SmallVec<[Diagram<U>; 4]> = self.leaves().map(f).collect();
         if images.iter().all(|image| image.constant().is_some()) {
-            let at: FxMap<*const T, usize> = leaves.iter().enumerate().map(|(k, leaf)| (std::ptr::from_ref(*leaf), k)).collect();
-            return self.map(|x| images[at[&std::ptr::from_ref(x)]].constant().cloned().expect("a constant"));
+            return ops::relabelled(self, |at| images[at].constant().cloned().expect("a constant"));
         }
-        if let [one, rest @ ..] = &images[..] {
-            let Some(other) = rest.iter().find(|image| *image != one) else { return one.clone() };
-            if leaves.len() <= 8 && rest.iter().all(|image| image == one || image == other) {
-                let first: SmallVec<[*const T; 8]> = leaves.iter().zip(&images).filter(|(_, image)| *image == one).map(|(leaf, _)| std::ptr::from_ref(*leaf)).collect();
-                return ops::ite(self, &|leaf| first.contains(&std::ptr::from_ref(leaf)), one, other);
-            }
+        let (which, images) = grouped(&images);
+        if let [one] = images[..] {
+            return one.clone();
         }
-        let Some((last, rest)) = images.split_last() else { unreachable!("a diagram has a leaf") };
-        let (mut out, mut steps) = (last.clone(), Steps::begin());
-        for ((_, region), image) in self.regions().iter().zip(rest).rev() {
-            out = region.select(image, &out);
+        // Few leaves are told apart as they are met, so a part where both images agree is never looked at.
+        if let ([one, other], true) = (&images[..], which.len() <= 8) {
+            let first: SmallVec<[*const T; 8]> = self.leaves().zip(&which).filter(|(_, &way)| way == 0).map(|(leaf, _)| std::ptr::from_ref(leaf)).collect();
+            return ops::ite(self, &|leaf| first.contains(&std::ptr::from_ref(leaf)), one, other);
+        }
+        let ways = ops::relabelled(self, |at| which[at]);
+        if let [one, other] = images[..] {
+            return ops::ite(&ways, &|&way| way == 0, one, other);
+        }
+        let base = which[which.len() - 1];
+        let (mut out, mut steps) = (images[base as usize].clone(), Steps::begin());
+        for (&way, region) in ways.regions().iter().rev().filter(|(&way, _)| way != base) {
+            out = region.select(images[way as usize], &out);
             steps.took(out.size());
         }
         out
     }
+}
+
+/// The place of each among those that differ, and those, in the order first met.
+fn grouped<U: Clone + Eq + Hash>(all: &[Diagram<U>]) -> (SmallVec<[u32; 8]>, SmallVec<[&Diagram<U>; 4]>) {
+    let (mut which, mut differ): (SmallVec<[u32; 8]>, SmallVec<[&Diagram<U>; 4]>) = Default::default();
+    let mut places: FxMap<&Diagram<U>, u32> = FxMap::default();
+    for one in all {
+        let next = differ.len() as u32;
+        let place = match all.len() > 8 {
+            false => differ.iter().position(|had| *had == one).map_or(next, |at| at as u32),
+            true => *places.entry(one).or_insert(next),
+        };
+        if place == next {
+            differ.push(one);
+        }
+        which.push(place);
+    }
+    (which, differ)
 }
 
 static ALWAYS: LazyLock<Diagram<bool>> = LazyLock::new(|| Diagram::leaf(true));

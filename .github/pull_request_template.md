@@ -13,4 +13,4 @@ What a user of the library notices, and why.
 
 Who read it, and what nobody has checked yet.
 
-A contribution is under GPL-3.0-or-later.
+A contribution is under the MIT licence.

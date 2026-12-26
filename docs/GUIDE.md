@@ -1,6 +1,6 @@
 # How Tacet works
 
-**Status:** built, 2026-12-25. The ideas behind conditions and diagrams, for somebody about to use the library.
+The ideas behind conditions and diagrams, for somebody about to use the library.
 
 ## States
 

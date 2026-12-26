@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 stringwright
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! The rules of `CLAUDE.md` a file can break.
 
@@ -36,7 +36,7 @@ fn every_source_is_under_its_ceiling_and_names_its_licence() {
         let sources = files(&folder, ".rs");
         for (at, text) in &sources {
             assert!(code(text) <= FILE, "{at} holds {} lines of code", code(text));
-            assert!(text.contains("SPDX-License-Identifier: GPL-3.0-or-later"), "{at}");
+            assert!(text.contains("SPDX-License-Identifier: MIT"), "{at}");
         }
         let own: usize = sources.iter().filter(|(at, _)| !at.contains("tests")).map(|(_, text)| code(text)).sum();
         assert!(own <= CRATE, "{} holds {own} lines of code", folder.display());
@@ -44,10 +44,8 @@ fn every_source_is_under_its_ceiling_and_names_its_licence() {
 }
 
 #[test]
-fn every_doc_states_its_status_is_short_and_links_what_is_there() {
+fn every_doc_is_short_and_links_what_is_there() {
     for (at, text) in files(&root(), ".md").into_iter().filter(|(at, _)| !at.ends_with("AGENTS.md")) {
-        let status = text.lines().find_map(|line| line.strip_prefix("**Status:** ")).unwrap_or_default();
-        assert!(["built, ", "partly built, ", "design, ", "superseded, ", "record, "].iter().any(|kind| status.starts_with(kind)), "{at}");
         assert!(text.chars().count() <= DOC, "{at}");
         let links = text.match_indices("](").filter_map(|(from, _)| text[from + 2..].split_once(')')).map(|(to, _)| to.split('#').next().unwrap());
         for link in links.filter(|to| !to.is_empty() && !to.starts_with("http")) {

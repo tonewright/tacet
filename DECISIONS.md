@@ -1,6 +1,6 @@
 # Where to find what
 
-**Status:** built, 2026-12-25. Every document and what it settles. Read the one on a subject before changing it.
+Every document and what it settles. Read the one on a subject before changing it.
 
 | Document | Settles |
 | :--- | :--- |

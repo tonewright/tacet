@@ -1,6 +1,6 @@
 # Benchmark record
 
-**Status:** record, 2026-12-26. Timings kept for comparison, newest first. [Performance](PERFORMANCE.md) says how to take them.
+Timings kept for comparison, newest first. [Performance](PERFORMANCE.md) says how to take them.
 
 ## Less copying, before 0.2 was released
 

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 stringwright
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! Whether joining diagrams gives one of them back, found without building the answer: about a third of the joins a
 //! program asks for do. Each walk stops at the first state that says no and gives up after a few steps, so asking costs

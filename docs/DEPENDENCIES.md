@@ -1,6 +1,6 @@
 # Dependencies
 
-**Status:** built, 2026-12-25. Each dependency, what it saves, and the checks a new one passes.
+Each dependency, what it saves, and the checks a new one passes.
 
 | Crate | For | When it is built |
 | :--- | :--- | :--- |

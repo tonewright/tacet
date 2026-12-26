@@ -1,10 +1,11 @@
 # Reporting a security issue
 
-**Status:** built, 2026-12-25. How to report one, and what counts. It covers the latest version and `main`.
+This covers the latest version and `main`.
 
-Use **Report a vulnerability** under the repository's **Security** tab. While the repository is private, or if that button
-is not there, tell an owner of the Tonewright organisation through the contact you already have. Do not open an issue or a
-pull request about it.
+Use **Report a vulnerability** under the repository's [Security](https://github.com/tonewright/tacet/security) tab. If that
+button is not there, [ask for a private contact](https://github.com/tonewright/tacet/issues/new?template=contact.md). That
+request and your name can be seen by everybody who can read the repository, so leave its text as it is, and share nothing
+about the issue until you have an answer. Do not open any other issue or a pull request about it.
 
 Send the commit, the platform, the features you build with, what happens, and the smallest condition that shows it. Leave
 out private data. An owner confirms it, fixes it with a test, tells known users, then writes it up. No time is promised.

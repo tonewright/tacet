@@ -7,7 +7,7 @@ version = "0.2.0"
 edition = "2021"
 rust-version = "1.95"
 repository = "https://github.com/tonewright/tacet"
-license = "GPL-3.0-or-later"
+license = "MIT"
 publish = false
 
 [workspace.lints.clippy]

@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 stringwright
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! A condition, or any function of named whole numbers, as one reduced ordered interval decision diagram:
 //! each test splits the integers into ranges, so a meaning has exactly one diagram.

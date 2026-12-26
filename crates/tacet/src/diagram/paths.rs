@@ -24,10 +24,11 @@ impl<T> Diagram<T> {
     /// one.
     pub fn cubes(&self, wanted: impl Fn(&T) -> bool) -> Vec<Vec<(&str, Values)>> {
         let (mut out, mut steps) = (Vec::new(), Steps::begin());
-        let mut stack: Vec<(u32, Vec<(&str, Values)>)> = vec![(self.root(), Vec::new())];
+        let src = self.src();
+        let mut stack: Vec<(u32, Vec<(&str, Values)>)> = vec![(src.len() - 1, Vec::new())];
         while let Some((at, taken)) = stack.pop() {
             steps.took(1 + taken.len());
-            match self.src().node(at) {
+            match src.node(at) {
                 View::Leaf(leaf) => {
                     if wanted(leaf) {
                         out.push(taken);
@@ -66,11 +67,12 @@ impl<T> Diagram<T> {
     }
 
     fn walk<'a>(&'a self, mut visit: impl FnMut(Vec<Step<'a>>, &'a T) -> bool) {
-        let mut stack: Vec<(u32, Vec<Step<'_>>)> = vec![(self.root(), Vec::new())];
+        let src = self.src();
+        let mut stack: Vec<(u32, Vec<Step<'_>>)> = vec![(src.len() - 1, Vec::new())];
         let mut steps = Steps::begin();
         while let Some((at, taken)) = stack.pop() {
             steps.took(1 + taken.len());
-            match self.src().node(at) {
+            match src.node(at) {
                 View::Leaf(leaf) => {
                     if visit(taken, leaf) {
                         return;

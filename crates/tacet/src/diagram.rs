@@ -9,6 +9,7 @@ mod cases;
 mod cover;
 mod exists;
 mod index;
+mod leaves;
 mod meets;
 mod names;
 #[cfg(test)]
@@ -39,6 +40,7 @@ pub use values::Values;
 use crate::limit::Steps;
 use crate::Compare;
 use build::Builder;
+use leaves::Leaves;
 use smallvec::SmallVec;
 
 /// A function of named whole numbers: the value it gives at each state is a *leaf*. A `Diagram<bool>` is the meaning of
@@ -69,31 +71,39 @@ enum Body<T> {
     Graph(Arc<Repr<T>>),
 }
 
+// The lists of a diagram as slices, as a `SmallVec` finds where its list is at each read.
 enum Src<'a, T> {
     Leaf(&'a T),
-    Graph(&'a Repr<T>),
+    Graph { nodes: &'a [Node], kids: &'a [u32], sets: &'a [Set], cuts: &'a [i64], leaves: &'a [T] },
 }
-
-impl<T> Clone for Src<'_, T> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<T> Copy for Src<'_, T> {}
 
 impl<'a, T> Src<'a, T> {
-    fn node(self, at: u32) -> View<'a, T> {
+    #[inline]
+    fn node(&self, at: u32) -> View<'a, T> {
+        let (nodes, kids, sets, cuts, leaves) = match *self {
+            Src::Leaf(leaf) => return View::Leaf(leaf),
+            Src::Graph { nodes, kids, sets, cuts, leaves } => (nodes, kids, sets, cuts, leaves),
+        };
+        let node = nodes[at as usize];
+        if node.set == Node::LEAF {
+            return View::Leaf(&leaves[node.at as usize]);
+        }
+        let set = sets[node.set as usize];
+        View::Test { var: set.var, cuts: set.cuts(cuts), kids: &kids[node.at as usize..(node.at + set.n + 1) as usize] }
+    }
+
+    // The number of a test's variable and cuts, the same for each test of `self` that has them.
+    fn set(&self, at: u32) -> u32 {
         match self {
-            Src::Leaf(leaf) => View::Leaf(leaf),
-            Src::Graph(repr) => repr.node(at),
+            Src::Leaf(_) => Node::LEAF,
+            Src::Graph { nodes, .. } => nodes[at as usize].set,
         }
     }
 
-    fn len(self) -> u32 {
+    fn len(&self) -> u32 {
         match self {
             Src::Leaf(_) => 1,
-            Src::Graph(repr) => repr.nodes.len() as u32,
+            Src::Graph { nodes, .. } => nodes.len() as u32,
         }
     }
 }
@@ -106,7 +116,7 @@ struct Repr<T> {
     kids: SmallVec<[u32; 6]>,
     sets: SmallVec<[Set; 2]>,
     cuts: SmallVec<[i64; 4]>,
-    leaves: Box<[T]>,
+    leaves: Leaves<T>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -161,17 +171,6 @@ impl<'a, T> View<'a, T> {
     }
 }
 
-impl<T> Repr<T> {
-    fn node(&self, at: u32) -> View<'_, T> {
-        let node = self.nodes[at as usize];
-        if node.set == Node::LEAF {
-            return View::Leaf(&self.leaves[node.at as usize]);
-        }
-        let set = self.sets[node.set as usize];
-        View::Test { var: set.var, cuts: set.cuts(&self.cuts), kids: &self.kids[node.at as usize..(node.at + set.n + 1) as usize] }
-    }
-}
-
 impl<T: PartialEq> PartialEq for Diagram<T> {
     fn eq(&self, other: &Self) -> bool {
         match (&self.body, &other.body) {
@@ -208,7 +207,7 @@ impl<T> Diagram<T> {
     fn src(&self) -> Src<'_, T> {
         match &self.body {
             Body::Leaf(leaf) => Src::Leaf(leaf),
-            Body::Graph(repr) => Src::Graph(repr),
+            Body::Graph(repr) => Src::Graph { nodes: &repr.nodes, kids: &repr.kids, sets: &repr.sets, cuts: &repr.cuts, leaves: &repr.leaves },
         }
     }
 
@@ -237,9 +236,10 @@ impl<T> Diagram<T> {
     /// The leaf at the state `value` describes: it is asked for each variable on the way down, by its lower-case name.
     /// This is the fastest way to ask, as nothing is looked up by a name in another case.
     pub fn at(&self, value: impl Fn(&str) -> i32) -> &T {
-        let mut at = self.root();
+        let src = self.src();
+        let mut at = src.len() - 1;
         loop {
-            match self.src().node(at) {
+            match src.node(at) {
                 View::Leaf(leaf) => return leaf,
                 View::Test { var, cuts, kids } => {
                     let held = i64::from(value(var.0));
@@ -453,7 +453,7 @@ impl Diagram<bool> {
     /// Where this does not hold.
     pub fn not(&self) -> Self {
         let Body::Graph(repr) = &self.body else { return lone(self.constant() != Some(&true)) };
-        let leaves = repr.leaves.iter().map(|held| !held).collect();
+        let leaves = Leaves::of(repr.leaves.iter().map(|held| !held));
         sealed(Repr { nodes: repr.nodes.clone(), kids: repr.kids.clone(), sets: repr.sets.clone(), cuts: repr.cuts.clone(), leaves })
     }
 

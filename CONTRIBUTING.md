@@ -26,6 +26,7 @@ The tests also run every example in the docs, and hold the sizes, licence header
 | A change of | Also runs |
 | :--- | :--- |
 | speed, or of how an answer is worked out | `python tools/history.py`, which first checks that the answers are the same ([how to measure](docs/PERFORMANCE.md#measure)) |
+| the comparison with OxiDD, or what it uses | `cargo test --release --manifest-path compare/Cargo.toml` |
 | dependencies | `cargo deny --locked --all-features check licenses advisories sources bans`, and its commit says what the new one saves |
 | tests | `python tools/coverage.py`, after `rustup component add llvm-tools-preview`: at least 93% of lines, and 80% of those changed since `COVERAGE_BASE` |
 

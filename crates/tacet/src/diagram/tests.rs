@@ -302,6 +302,15 @@ fn the_first_path_to_a_leaf_is_the_first_listed_that_gives_it() {
 }
 
 #[test]
+fn a_diagram_of_borrowed_leaves_is_one_of_leaves_borrowed_for_less() {
+    fn shorter<'a>(all: Diagram<&'static str>, one: &'a Diagram<&'a str>) -> bool {
+        all == *one
+    }
+    let name = String::from("hat");
+    assert!(shorter(Diagram::leaf("hat"), &Diagram::leaf(name.as_str())));
+}
+
+#[test]
 fn a_leaf_met_again_is_held_once_however_many_are_held() {
     for many in 1..20 {
         let each = (0..2 * many).fold(Diagram::leaf(2 * many), |all, n| eq("a", n).select(&Diagram::leaf(n), &all));

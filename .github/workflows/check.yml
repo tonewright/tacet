@@ -96,6 +96,10 @@ jobs:
           { rustc -vV; lscpu; } > target/metrics/machine.txt
           python3 tools/history.py | tee target/metrics/history.txt
           cargo bench --locked -p tacet --bench allocations | tee target/metrics/heap.txt
+      - name: Hold OxiDD to the same answers
+        run: |
+          cargo clippy --locked --release --manifest-path compare/Cargo.toml --all-targets -- -D warnings
+          cargo test --locked --release --manifest-path compare/Cargo.toml
       - uses: actions/upload-artifact@v7
         with:
           name: measurements
@@ -135,5 +139,10 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           manifest-path: ./fuzz/Cargo.toml
+          arguments: --locked
+          command: check licenses advisories sources bans
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: ./compare/Cargo.toml
           arguments: --locked
           command: check licenses advisories sources bans

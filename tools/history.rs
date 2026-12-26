@@ -45,7 +45,7 @@ type Spelled = Vec<Vec<(usize, usize, i32)>>;
 
 macro_rules! said {
     ($side:ident, $given:expr) => {{
-        use $side::tacet::{Compare, Condition, Diagram, Term};
+        use $side::tacet::{first_holding, Compare, Condition, Diagram, Term};
         const NAMES: [&str; 6] = ["Hat", "hat", "coat", "shoe", "GLOVE", "belt"];
         const COMPARES: [Compare; 6] = [Compare::Eq, Compare::Ne, Compare::Lt, Compare::Le, Compare::Gt, Compare::Ge];
         let made = |spelled: &Spelled| {
@@ -58,7 +58,11 @@ macro_rules! said {
         let paths = |d: &Diagram<bool>| format!("{:?}", d.paths());
         let ranges = |d: &Diagram<bool>| format!("{:?}", d.cover(y).iter().map(|cube| cube.iter().map(|(name, values)| (name.clone(), values.ranges())).collect::<Vec<_>>()).collect::<Vec<_>>());
         let gone = x.exists(|name| name == "hat" || name == "shoe");
+        let many = first_holding((0..5).map(|n| (Diagram::compare("coat", Compare::Eq, n), n)), 5);
+        let counted = many.apply(x, |n, &on| n * 2 + i32::from(on));
+        let bound = counted.bind(|&n| if n % 3 == 0 { y.map(|&on| i32::from(on)) } else { many.clone() });
         [
+            format!("{:?}", (counted.paths(), x.select(&many, &counted).paths(), bound.paths())),
             format!("{:?}", (a.and(&b), a.or(&b), a.not(), Condition::of(x))),
             paths(x), paths(&x.and(y)), paths(&x.or(y)), paths(&gone), ranges(x),
             paths(&Diagram::any_of(&x.cover(&Diagram::always()))),

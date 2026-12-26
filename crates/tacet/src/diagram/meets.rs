@@ -4,7 +4,7 @@
 use crate::limit::Steps;
 
 use super::build::zip;
-use super::ops::{first, Seen};
+use super::ops::{sole, Seen, Side};
 use super::{Diagram, Src, Values, Var, View};
 
 impl Diagram<bool> {
@@ -43,6 +43,13 @@ impl Diagram<bool> {
             steps: Steps,
         }
         impl Run<'_> {
+            fn any(&mut self, mut pairs: impl ExactSizeIterator<Item = (u32, u32)>) -> bool {
+                self.steps.down(pairs.len());
+                let met = pairs.any(|(i, j)| self.go(i, j));
+                self.steps.up();
+                met
+            }
+
             fn go(&mut self, i: u32, j: u32) -> bool {
                 let (x, y) = (self.a.node(i), self.b.node(j));
                 match (&x, &y) {
@@ -53,13 +60,14 @@ impl Diagram<bool> {
                 if self.apart.holds(i, j) {
                     return false;
                 }
-                let Some(on) = first(x.var(), y.var()) else { unreachable!() };
-                let own = ([i], [j]);
-                let ((ca, ka), (cb, kb)) = (x.parted(on, &own.0), y.parted(on, &own.1));
-                let pairs = zip(ca, cb).1;
-                self.steps.down(pairs.len());
-                let met = pairs.into_iter().any(|(x, y)| self.go(ka[x], kb[y]));
-                self.steps.up();
+                let met = match sole(&x, &y) {
+                    Some((Side::First, _, _, kids)) => self.any(kids.iter().map(|&k| (k, j))),
+                    Some((Side::Second, _, _, kids)) => self.any(kids.iter().map(|&k| (i, k))),
+                    None => {
+                        let (View::Test { cuts: ca, kids: ka, .. }, View::Test { cuts: cb, kids: kb, .. }) = (&x, &y) else { unreachable!() };
+                        self.any(zip(ca, cb).1.iter().map(|&(x, y)| (ka[x], kb[y])))
+                    }
+                };
                 if !met {
                     self.apart.add(i, j);
                 }

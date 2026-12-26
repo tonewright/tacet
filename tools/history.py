@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(dir=target) as scratch:
     work = Path(scratch)
     old = work / "old"
     for path in git("ls-tree", "-r", "--name-only", args.baseline, "crates", "Cargo.toml").decode().splitlines():
-        if "/benches/" in path or "/tests/" in path:
+        if "/tests/" in path:
             continue
         dest = old / path
         dest.parent.mkdir(parents=True, exist_ok=True)

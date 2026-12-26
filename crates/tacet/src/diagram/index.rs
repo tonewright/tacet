@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 const NONE: u32 = u32::MAX;
-const FIRST: usize = 64;
-const SMALL: usize = 1024;
+const FIRST: usize = 32;
+const KEPT: usize = 128;
+const SMALL: usize = 1 << 14;
 
 #[derive(Clone, Copy)]
 struct Slot {
@@ -13,22 +14,26 @@ struct Slot {
 
 const EMPTY: Slot = Slot { hash: 0, at: NONE };
 
+// The slots past `used` stay empty. What is used starts at what the last answer needed, so that only the first small
+// answer after a large one pays for it.
 #[derive(Default)]
 pub(super) struct Index {
     slots: Vec<Slot>,
+    used: usize,
     held: usize,
 }
 
 impl Index {
     #[inline]
     pub(super) fn find(&self, hash: u64, same: impl Fn(u32) -> bool) -> Option<u32> {
-        if self.slots.is_empty() {
+        if self.held == 0 {
             return None;
         }
-        let (hash, last) = (hash as u32, self.slots.len() - 1);
+        let slots = &self.slots[..self.used];
+        let (hash, last) = (hash as u32, slots.len() - 1);
         let mut place = hash as usize & last;
         loop {
-            let slot = self.slots[place];
+            let slot = slots[place];
             if slot.at == NONE {
                 return None;
             }
@@ -39,33 +44,42 @@ impl Index {
         }
     }
 
+    #[inline]
     pub(super) fn add(&mut self, hash: u64, at: u32) {
-        if self.held * 2 >= self.slots.len() {
-            let wider = vec![EMPTY; (self.slots.len() * 2).max(FIRST)];
-            let had = std::mem::replace(&mut self.slots, wider);
-            had.into_iter().filter(|slot| slot.at != NONE).for_each(|slot| self.put(slot));
+        if self.held * 2 >= self.used {
+            self.widen();
         }
         self.put(Slot { hash: hash as u32, at });
         self.held += 1;
     }
 
-    fn put(&mut self, slot: Slot) {
-        let last = self.slots.len() - 1;
-        let mut place = slot.hash as usize & last;
-        while self.slots[place].at != NONE {
-            place = (place + 1) & last;
+    fn widen(&mut self) {
+        let had: Vec<Slot> = self.slots[..self.used].iter().copied().filter(|slot| slot.at != NONE).collect();
+        self.slots[..self.used].fill(EMPTY);
+        self.used = (self.used * 2).max(FIRST);
+        if self.slots.len() < self.used {
+            self.slots.resize(self.used, EMPTY);
         }
-        self.slots[place] = slot;
+        had.into_iter().for_each(|slot| self.put(slot));
     }
 
-    // Emptying costs what is allocated, not what was held, so one large answer would slow every one after it.
+    fn put(&mut self, slot: Slot) {
+        let slots = &mut self.slots[..self.used];
+        let last = slots.len() - 1;
+        let mut place = slot.hash as usize & last;
+        while slots[place].at != NONE {
+            place = (place + 1) & last;
+        }
+        slots[place] = slot;
+    }
+
     pub(super) fn empty(&mut self) {
-        if self.slots.len() > SMALL && self.slots.len() > 8 * self.held {
+        let need = (self.held * 2 + 1).next_power_of_two().max(KEPT);
+        if self.slots.len() > SMALL.max(8 * need) {
             self.slots = Vec::new();
+        } else if self.held > 0 {
+            self.slots[..self.used].fill(EMPTY);
         }
-        if self.held > 0 {
-            self.slots.fill(EMPTY);
-        }
-        self.held = 0;
+        (self.used, self.held) = (need.min(self.slots.len()), 0);
     }
 }

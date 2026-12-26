@@ -1,13 +1,6 @@
 # Roadmap
 
-What is left before the repository is opened, and what may come after.
-
-## Before opening
-
-- The owner's review of the history and settings, and a private way to report a security issue
-  ([the steps](RELEASING.md#before-the-repository-is-opened)).
-
-## After
+What may come next, the largest gain first. None of it is promised.
 
 - **One store of nodes for many diagrams.** Each diagram owns its nodes today, and an operation forgets its work when it
   ends. A program that asks thousands of related questions would gain from a store that keeps both, as a cover already

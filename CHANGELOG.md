@@ -2,6 +2,15 @@
 
 What a user of the library notices in each version, newest first.
 
+## Next
+
+No answer changed, and `limited` counts the same steps.
+
+- Joining diagrams is up to 1.3 times faster, and asking whether two meet about 1.5 times. A program that spends little of
+  its time on either gains nothing. See [the record](docs/BENCHMARKS.md).
+- A diagram of two leaves, as every condition is, takes one heap request less.
+- [Tacet beside OxiDD](docs/OXIDD.md): what each is faster at.
+
 ## 0.2.0
 
 **Tacet is under the MIT licence.** It was under GPL-3.0-or-later.

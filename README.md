@@ -127,7 +127,8 @@ most programs; [the guide](docs/GUIDE.md#a-diagram-is-what-it-means) says how to
 
 One run of `cargo bench --locked -p tacet --bench diagrams` on Windows, i9-13900KF, Rust 1.95.
 [Performance](docs/PERFORMANCE.md) says what each operation costs and how to keep a program fast, and
-[the record](docs/BENCHMARKS.md) compares versions.
+[the record](docs/BENCHMARKS.md) compares versions. [Beside OxiDD](docs/OXIDD.md), Tacet is faster on large whole numbers and
+slower at building true-or-false diagrams.
 
 ## Stability
 

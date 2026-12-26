@@ -8,6 +8,7 @@ Every document and what it settles. Read the one on a subject before changing it
 | [Limits](docs/LIMITS.md) | what untrusted conditions can cost, and what `limited` bounds |
 | [Performance](docs/PERFORMANCE.md) | what each operation costs, and how a change is measured |
 | [Benchmark record](docs/BENCHMARKS.md) | timings by version, and what was tried and left out |
+| [Beside OxiDD](docs/OXIDD.md) | what each is faster at, and why |
 | [Format](docs/FORMAT.md) | the stored form, and what reading refuses |
 | [Boundaries](docs/BOUNDARIES.md) | what belongs here |
 | [Dependencies](docs/DEPENDENCIES.md) | each dependency and why |

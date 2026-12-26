@@ -12,7 +12,8 @@ Each dependency, what it saves, and the checks a new one passes.
 
 [deny.toml](../deny.toml) holds the licences, sources and duplicates allowed. One crate is built in two versions: `syn`,
 as `ts-rs` is still on the older. The [fuzz target](../fuzz/Cargo.toml) has a lockfile and
-[rules](../fuzz/deny.toml) of its own, for `libfuzzer-sys` alone.
+[rules](../fuzz/deny.toml) of its own, for `libfuzzer-sys` alone. So has the [comparison](../compare/Cargo.toml), which pins
+OxiDD to the version its [recorded timings](OXIDD.md) are of.
 
 Before adding one, say in the commit what it saves. Then run
 `cargo deny --locked --all-features check licenses advisories sources bans`.

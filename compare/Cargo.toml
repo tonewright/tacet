@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "tacet-compare"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+license = "MIT"
+
+[dependencies]
+fx-hash = { path = "../crates/fx-hash" }
+oxidd = "=0.13.0"
+oxidd-core = "=0.13.0"
+tacet = { path = "../crates/tacet" }
+
+[profile.release]
+codegen-units = 1
+lto = "fat"

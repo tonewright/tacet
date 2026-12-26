@@ -2,6 +2,36 @@
 
 Timings kept for comparison, newest first. [Performance](PERFORMANCE.md) says how to take them.
 
+## Faster joins, after 0.2
+
+What [a comparison with OxiDD](OXIDD.md) showed to be slow, beside 0.2 (`174d99b`). Each ratio is the least of three runs, and
+all of 200,000 random pairs answered alike.
+
+| Work | Before / after |
+| :--- | ---: |
+| Whether two wide diagrams meet | 1.55× |
+| And of a term and 1,022 tests | 1.31× |
+| 60 conditions met in pairs | 1.30× |
+| Meaning of 120 clauses | 1.27× |
+| Not of a term | 1.21× |
+| 30 rows within a condition | 1.20× |
+| And of 40 and 40 terms | 1.17× |
+| And of two terms | 1.11× |
+| Or of two wide diagrams | 1.11× |
+| Select by a wide diagram | 1.11× |
+| Union of 120 | 1.11× |
+
+The other rows did not change by more than the machine's noise. In Clef, over real input, no change could be told
+from noise: joins are a small part of what is left there. Its answers were the same for 928 inputs, asked three ways.
+
+- **Two leaves are held in place**, one heap request less for each condition.
+- **A join's index of nodes takes room for the larger side at once** when it first grows, in place of doubling up to it.
+- **A step where only one side tests the variable** merges no lists of cuts.
+- **A copied node keeps its variable and cuts** without looking them up again, and is not reduced again.
+
+Tried and left out: copying a whole diagram in one piece where the other side lies above it. It made queens about 5%
+faster and needed a second way to look for nodes.
+
 ## Less copying, before 0.2 was released
 
 The next change beside commit `c6f0bdc`, taken as below. Each ratio is the least of three runs. The answers of 200,000 random

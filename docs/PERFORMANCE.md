@@ -46,7 +46,9 @@ only about a name it has not met. Each thread keeps up to eight sets of working 
 | `cargo bench --locked -p tacet --bench allocations` | its heap requests, total and peak bytes, the same on every machine but for the threaded row |
 | `python tools/history.py --runs 3` | this tree beside 0.1, or beside `--baseline <commit>`, in one program |
 
-All three run [the same work](../crates/tacet/benches/work/mod.rs), made up and read from no file. `history.py` first
+`cargo run --release` in [compare](../compare/src/main.rs) times Tacet beside [OxiDD](OXIDD.md), on work of its own.
+
+The three above run [the same work](../crates/tacet/benches/work/mod.rs), made up and read from no file. `history.py` first
 checks that both versions answer 200,000 random pairs alike, then times them in turn, so that a busy machine slows both.
 
 Small pieces of work say where time goes, not what a change is worth. Time a change in a program that uses Tacet over real

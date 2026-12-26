@@ -66,6 +66,6 @@ impl Diagram<bool> {
                 met
             }
         }
-        Run { a: self.src(), b: other.src(), apart: Seen::taken(), steps: Steps::begin() }.go(self.root(), other.root())
+        Run { a: self.src(), b: other.src(), apart: Seen::default(), steps: Steps::begin() }.go(self.root(), other.root())
     }
 }

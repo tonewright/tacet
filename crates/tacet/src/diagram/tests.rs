@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 use fx_hash::FxSet;
 
 use super::*;
-use crate::{Condition, Term};
+use crate::{first_holding, limited, Condition, Term};
 
 pub(super) const VARIABLES: [&str; 4] = ["a", "b", "c", "d"];
 const COMPARES: [Compare; 6] = [Compare::Eq, Compare::Ne, Compare::Lt, Compare::Le, Compare::Gt, Compare::Ge];
@@ -99,7 +99,9 @@ fn one_meaning_built_two_ways_is_one_value_with_one_hash() {
 fn a_variable_is_one_whatever_case_it_is_spelled_in() {
     assert_eq!(eq("Hair", 1), eq("hair", 1));
     assert_eq!(eq("HAIR", 1).support(), ["hair"]);
-    assert!(*eq("hair", 1).at_state(&[(String::from("Hair"), 1)].into()));
+    let state = [("Hair", 1), ("hat", 1)].map(|(name, value)| (String::from(name), value)).into();
+    let of = eq("coat", 0).and(&eq("HAIR", 1)).and(&eq("hat", 1));
+    assert!(*of.at_state(&state));
 }
 
 #[test]
@@ -312,4 +314,36 @@ fn a_question_asked_at_many_nodes_is_held_once() {
     let odd = VARIABLES.iter().fold(Diagram::never(), |odd, name| odd.apply(&Diagram::compare(name, Compare::Eq, 1), |a, b| a != b));
     let Body::Graph(repr) = &odd.body else { panic!("a leaf") };
     assert_eq!((odd.size(), repr.sets.len(), repr.cuts.len()), (7, 4, 8));
+}
+
+fn numbered(name: &str, below: i32) -> Diagram<i32> {
+    first_holding((1..below).map(|i| (eq(name, i), i)), 0)
+}
+
+#[test]
+fn a_condition_applied_again_and_a_binding_cost_what_differs_however_large_the_rest() {
+    let large = (1..60).map(|i| eq(&format!("v{i:03}"), 1).and(&eq(&format!("v{:03}", i + 1), 1))).reduce(|any, one| any.or(&one)).unwrap();
+    let (on, none) = (eq("v000", 1), Diagram::leaf(7));
+    let (both, either, one) = (on.and(&large), on.or(&large), on.select(&large.map(|&held| i32::from(held)), &none));
+    let unchanged = || (both.and(&on) == both, on.or(&either) == either, on.select(&one, &none) == one);
+    assert_eq!(limited(50, unchanged), Some((true, true, true)));
+
+    let many = numbered("a", 60).apply(&numbered("b", 50), |tens, units| tens * 50 + units);
+    let bound = limited(4000, || many.bind(|&i| if i % 50 < 25 { on.clone() } else { Diagram::never() }));
+    assert_eq!(bound, Some(on.and(&numbered("b", 50).map(|&i| i < 25))));
+
+    // The image given twice holds little, and the one that is large is met only where it does not matter.
+    let hidden = eq("a", 2).select(&none, &numbered("b", 50).apply(&numbered("c", 50), |b, c| b * 50 + c));
+    let bound = limited(50, || numbered("a", 4).bind(|&i| if i == 2 { hidden.clone() } else { Diagram::leaf(i % 3) }));
+    assert_eq!(bound.map(|bound| bound.size()), Some(1));
+}
+
+#[test]
+fn a_binding_gives_each_leaf_its_own_answer_however_many_and_however_many_share_one() {
+    let image = |i: i32| eq("b", i % 12).map(|&held| if held { i % 12 } else { 100 + i % 5 });
+    let bound = numbered("a", 40).bind(|&i| image(i));
+    for (a, b) in (0..42).flat_map(|a| (0..13).map(move |b| (a, b))) {
+        let state = [(String::from("a"), a), (String::from("b"), b)].into();
+        assert_eq!(bound.at_state(&state), image(if a < 40 { a } else { 0 }).at_state(&state), "{a} {b}");
+    }
 }

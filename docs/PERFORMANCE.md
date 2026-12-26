@@ -12,6 +12,7 @@ A diagram's *size* is how many tests it holds (`Diagram::size`). Most costs grow
 | `at` | one test for each variable on the way down |
 | `at_state`, `holds` | the same, and a lookup in the state for each |
 | `not`, `map`, `fixed`, `exists` of a few variables | about one step for each node |
+| `bind` | a `map`, then about one `select` for each different answer |
 | `meets` | at worst the product of both sizes; it stops at the first state found, and allocates next to nothing |
 | `and`, `or`, `select`, `apply` | at worst the product of the sizes, in practice near their sum |
 | `cover` | the slowest: several steps for each node, each a small operation of its own |
@@ -23,10 +24,11 @@ A diagram's *size* is how many tests it holds (`Diagram::size`). Most costs grow
 - **Ask, do not build.** `a.meets(&b)` is far cheaper than `!a.and(&b).is_never()`. `Reach::never` and `holds_within` ask
   about a set of values without building it.
 - **Gather many with `Union`**, not with `or` in a loop. For many pairs, use `Together`.
-- **Use `and`, `or` and `select` where they say what you mean.** They stop as soon as one side decides the answer.
+- **Use `and`, `or` and `select` where they say what you mean.** They stop as soon as one side decides the answer, and
+  applying a short condition again to a diagram that has it gives the same diagram back without building it.
   `apply` asks your function about every pair of leaves.
-- **Ask with `at`** where you have an array or a hash map. `at_state` looks at every name for one that is not in the state
-  in lower case.
+- **Ask with `at`** where you have an array or a hash map. `at_state` looks through every name once for the first
+  that is not in the state, and for each such name where the state has one with a capital letter.
 - **Give names that belong together one prefix.** Variables are tested in name order, and a diagram stays small when those
   that decide each other are close.
 - **Work on meanings** where the clauses do not matter: `condition.meaning()` skips keeping clauses short.

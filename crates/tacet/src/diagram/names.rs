@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::cell::RefCell;
+use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 use std::sync::{LazyLock, Mutex};
@@ -53,17 +54,40 @@ thread_local! {
     static MET: RefCell<FxSet<&'static str>> = RefCell::default();
 }
 
-pub(crate) fn read(state: &BTreeMap<String, i32>, name: &str) -> i32 {
-    let found = |name: &str| state.get(name).or_else(|| state.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v)).copied();
-    match name.bytes().any(|b| b.is_ascii_uppercase()) {
-        true => found(&name.to_ascii_lowercase()),
-        false => found(name),
+/// A state asked by names in any case. Whether it holds one with a capital is found once, at the first name it lacks.
+pub(crate) struct State<'a> {
+    held: &'a BTreeMap<String, i32>,
+    capitals: Cell<Option<bool>>,
+}
+
+impl<'a> State<'a> {
+    pub(crate) fn of(held: &'a BTreeMap<String, i32>) -> Self {
+        Self { held, capitals: Cell::new(None) }
     }
-    .unwrap_or(0)
+
+    pub(crate) fn read(&self, name: &str) -> i32 {
+        let lower: Cow<'_, str> = match has_capitals(name) {
+            true => name.to_ascii_lowercase().into(),
+            false => name.into(),
+        };
+        if let Some(&value) = self.held.get(lower.as_ref()) {
+            return value;
+        }
+        let capitals = self.capitals.get().unwrap_or_else(|| self.held.keys().any(|name| has_capitals(name)));
+        self.capitals.set(Some(capitals));
+        if !capitals {
+            return 0;
+        }
+        self.held.iter().find(|(name, _)| name.eq_ignore_ascii_case(&lower)).map_or(0, |(_, &value)| value)
+    }
+}
+
+fn has_capitals(name: &str) -> bool {
+    name.bytes().any(|b| b.is_ascii_uppercase())
 }
 
 pub(crate) fn folded(name: &str) -> Var {
-    let lower: std::borrow::Cow<'_, str> = match name.bytes().any(|b| b.is_ascii_uppercase()) {
+    let lower: Cow<'_, str> = match has_capitals(name) {
         true => name.to_ascii_lowercase().into(),
         false => name.into(),
     };

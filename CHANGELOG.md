@@ -2,7 +2,7 @@
 
 What a user of the library notices in each version, newest first.
 
-## Next
+## 0.2.1
 
 No answer changed, and `limited` counts the same steps.
 

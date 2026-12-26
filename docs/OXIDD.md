@@ -76,7 +76,7 @@ Workers clearly pay off at a million tests. On small work they made OxiDD severa
 
 ## How it was measured
 
-OxiDD 0.13.0 beside Tacet's next version, on 2026-12-26: Windows, i9-13900KF shared with other work, eight fast cores, Rust
+OxiDD 0.13.0 beside Tacet 0.2.1, on 2026-12-26: Windows, i9-13900KF shared with other work, eight fast cores, Rust
 1.95, link-time optimisation. Each figure is a median of 9 runs, and the middle of three such programs. Between them most ratios
 moved by less than a quarter; *60 clauses* ran from 2.2 to 4.3, *forget 4* on one worker from 1.0 to 2.2, and the one-thread
 row of the pairs by more than twice.

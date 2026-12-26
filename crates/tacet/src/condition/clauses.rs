@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 stringwright
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! The algebra of clauses: each term is known by a number while clauses are joined, and its name copied once a clause
 //! is kept.

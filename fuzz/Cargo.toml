@@ -6,7 +6,7 @@ name = "tacet-fuzz"
 version = "0.0.0"
 edition = "2021"
 publish = false
-license = "GPL-3.0-or-later"
+license = "MIT"
 
 [package.metadata]
 cargo-fuzz = true

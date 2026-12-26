@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 stringwright
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! Run with cargo bench --locked -p tacet --bench allocations. Counts heap requests, which no machine changes.
 

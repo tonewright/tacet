@@ -123,4 +123,4 @@ standard library does; Windows, Linux and macOS are tested.
 [Changelog](CHANGELOG.md) · [What belongs here](docs/BOUNDARIES.md) · [Contributing](CONTRIBUTING.md) ·
 [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [Provenance](docs/PROVENANCE.md)
 
-[GPL-3.0-or-later](LICENSE).
+[MIT](LICENSE).

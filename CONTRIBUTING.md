@@ -54,5 +54,5 @@ line is `Reviewed:` with the reviews that took place. No attribution lines.
 
 ## Licence
 
-A contribution is under [GPL-3.0-or-later](LICENSE). Code moved from elsewhere keeps its notices, and its commit names
+A contribution is under the [MIT licence](LICENSE). Code moved from elsewhere keeps its notices, and its commit names
 the project and revision.

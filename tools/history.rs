@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 stringwright
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! Times the work of `benches/work` on this tree and on an older one, turn by turn in one process.
 

@@ -4,6 +4,8 @@
 
 ## 0.2.0
 
+**Tacet is under the MIT licence.** It was under GPL-3.0-or-later.
+
 No answer changed: conditions, clauses and their order, covers, digests and stored forms are those of 0.1. No call was
 removed.
 

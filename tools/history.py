@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 stringwright
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 
 """Time this working tree beside an older commit, both built into one program."""
 import argparse

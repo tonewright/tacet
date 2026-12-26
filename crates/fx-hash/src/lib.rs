@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 stringwright
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! FxHash, a fast hasher for keys nobody chooses to collide, and the maps and sets that use it.
 //!

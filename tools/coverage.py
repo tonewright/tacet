@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 stringwright
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: MIT
 """Measure production Rust line coverage with the toolchain's LLVM tools."""
 import json
 import os

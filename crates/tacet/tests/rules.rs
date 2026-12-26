@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 stringwright
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: MIT
 
 //! The rules of `CLAUDE.md` a file can break.
 
@@ -36,7 +36,7 @@ fn every_source_is_under_its_ceiling_and_names_its_licence() {
         let sources = files(&folder, ".rs");
         for (at, text) in &sources {
             assert!(code(text) <= FILE, "{at} holds {} lines of code", code(text));
-            assert!(text.contains("SPDX-License-Identifier: GPL-3.0-or-later"), "{at}");
+            assert!(text.contains("SPDX-License-Identifier: MIT"), "{at}");
         }
         let own: usize = sources.iter().filter(|(at, _)| !at.contains("tests")).map(|(_, text)| code(text)).sum();
         assert!(own <= CRATE, "{} holds {own} lines of code", folder.display());

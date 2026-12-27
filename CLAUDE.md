@@ -27,7 +27,8 @@ crate is the owner's to decide.
 - **Dependencies are few and named once**, in the root manifest. Everything a reader of conditions does not need is a
   feature, off by default.
 
-`cargo test` holds the sizes, the licence headers and the docs' length and links.
+`cargo test --manifest-path tools/checks/Cargo.toml` holds the crates' order, the sizes, the licence headers and the
+docs' length, links and index, with [Metronome](https://github.com/tonewright/metronome).
 
 ## Working
 

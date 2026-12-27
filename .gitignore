@@ -1,6 +1,7 @@
 # Builds
 /target/
 /compare/target/
+/tools/checks/target/
 /fuzz/target/
 /fuzz/artifacts/
 /fuzz/corpus/

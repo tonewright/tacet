@@ -15,5 +15,8 @@ as `ts-rs` is still on the older. The [fuzz target](../fuzz/Cargo.toml) has a lo
 [rules](../fuzz/deny.toml) of its own, for `libfuzzer-sys` alone. So has the [comparison](../compare/Cargo.toml), which pins
 OxiDD to the version its [recorded timings](OXIDD.md) are of.
 
+[The rules](../tools/checks/rules.rs) are checked by Metronome, under the GPL, from a workspace and lockfile of their own, so no
+user of Tacet builds or ships it.
+
 Before adding one, say in the commit what it saves. Then run
 `cargo deny --locked --all-features check licenses advisories sources bans`.

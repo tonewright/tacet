@@ -1,0 +1,19 @@
+[package]
+name = "checks"
+edition = "2021"
+description = "Checks the rules of CLAUDE.md that a machine can check, with Metronome"
+license = "MIT"
+publish = false
+
+# Keeps it out of the main workspace and its lock file.
+[workspace]
+
+[dependencies]
+metronome = { git = "https://github.com/tonewright/metronome", tag = "v0.2.0" }
+
+[[test]]
+name = "rules"
+path = "rules.rs"
+
+[profile.dev.package."*"]
+opt-level = 1

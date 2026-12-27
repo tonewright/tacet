@@ -19,9 +19,10 @@ cargo test --locked --workspace --all-features
 cargo test --locked --workspace
 cargo doc --locked --workspace --all-features --no-deps
 cargo run --locked --example workflows
+cargo test --locked --manifest-path tools/checks/Cargo.toml
 ```
 
-The tests also run every example in the docs, and hold the sizes, licence headers and links.
+The tests also run every example in the docs. The last command holds the sizes, licence headers and links.
 
 | A change of | Also runs |
 | :--- | :--- |

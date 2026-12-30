@@ -2,7 +2,7 @@
 
 How to try a change, the checks it passes and how its commit is written.
 
-Thank you for helping. Follow the [code of conduct](CODE_OF_CONDUCT.md), and report a security issue
+Thank you for helping. Follow the [code of conduct](https://github.com/tonewright/.github/blob/main/CODE_OF_CONDUCT.md), and report a security issue
 [privately](SECURITY.md).
 
 Read [what belongs here](docs/BOUNDARIES.md) first: most of what one user needs belongs in that user. For anything larger

@@ -1,14 +1,25 @@
-# Tacet
+<h1 align="center">Tacet</h1>
 
-[![Check Tacet](https://github.com/tonewright/tacet/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/tonewright/tacet/actions/workflows/check.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
-[![Rust 1.95 or later](https://img.shields.io/badge/rust-1.95%2B-orange)](Cargo.toml)
+<p align="center">Find overlaps and gaps in rules over integers in Rust.</p>
 
-**Find the overlaps, gaps and dead rules in your conditions.**
+<p align="center">
+  <a href="https://github.com/tonewright/tacet/actions/workflows/check.yml"><img src="https://github.com/tonewright/tacet/actions/workflows/check.yml/badge.svg?branch=main&amp;event=push" alt="Check Tacet"></a>
+  <a href="rust-toolchain.toml"><img src="https://img.shields.io/badge/Rust-1.95-d9c08a?labelColor=161920" alt="Rust 1.95"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-d9c08a?labelColor=161920" alt="MIT"></a>
+</p>
 
-Tacet is a Rust library for rules over whole numbers, such as `plan >= 1 and version >= 5`. It tells you whether two rules
-can both apply, whether a case is left out, whether two spellings mean the same, and which value a list of rules gives.
-Its answers are exact and cover every possible state, without trying them one by one.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#choose-a-value-by-rules">Choose a value</a> ·
+  <a href="#what-you-can-do">Tasks</a> ·
+  <a href="docs/LIMITS.md">Limits</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="docs/GUIDE.md">Guide</a>
+</p>
+
+A new checkout is available to paying customers from version 5. The old checkout
+runs on earlier versions. **Who gets neither?** Tacet finds the missing case by
+comparing the two conditions across all possible states.
 
 ```rust
 use tacet::{Compare, Condition};
@@ -27,26 +38,35 @@ let neither = new_checkout.or(&old_checkout).not();
 assert_eq!(neither, is("plan", Compare::Lt, 1).and(&is("version", Compare::Ge, 5)));
 ```
 
+The rules never overlap. Customers on the free plan (`plan < 1`) lose access from version 5 onward.
+
 ## Install
 
-```sh
-cargo add tacet --git https://github.com/tonewright/tacet
+Use Rust 1.95 or later and add Tacet to `Cargo.toml`. Install from Git because the
+`tacet` package on crates.io belongs to another project.
+
+```toml
+[dependencies]
+tacet = { git = "https://github.com/tonewright/tacet", tag = "v0.2.1" }
 ```
 
-Tacet needs Rust 1.95 or later. It is installed from Git only: on crates.io, `tacet` is somebody else's crate. It has no
-unsafe code and is tested on Windows, Linux and macOS.
+Both features are optional and off by default. Tacet uses no unsafe code.
+Before 1.0, minor releases may change the API. See the [changelog](CHANGELOG.md) for upgrade notes.
 
 | Feature | Adds |
 | :--- | :--- |
 | `serde` | reading and writing conditions, diagrams and rows ([the format](docs/FORMAT.md)) |
 | `ts` | TypeScript types for a condition, through ts-rs |
 
-Neither is on by default.
-
 ## Choose a value by rules
 
-The first rule that holds gives the value. The result is a function of the variables, which you can ask, combine, or
-narrow once a variable is known:
+The first matching rule sets the price. Members pay nothing. Everyone else pays
+12 at weekends and 8 on weekdays. An omitted variable has the value `0`.
+
+<details>
+<summary><strong>Try it in Rust</strong> · Check the weekend price</summary>
+
+The second assertion fixes `member` at 1. The price is then zero on every day.
 
 ```rust
 use tacet::{first_holding, Compare, Condition};
@@ -54,19 +74,24 @@ use tacet::{first_holding, Compare, Condition};
 let is = |name: &str, value| Condition::term(name, Compare::Eq, value);
 let weekend = is("day", 6).or(&is("day", 7));
 
-// Members pay nothing, others 12 at the weekend and 8 on any other day.
 let price = first_holding([(is("member", 1).meaning(), 0), (weekend.meaning(), 12)], 8);
 
 assert_eq!(*price.at_state(&[("day".to_string(), 6)].into()), 12);
 assert_eq!(price.fixed("member", 1).constant(), Some(&0));
 ```
 
-A variable the state leaves out is `0`.
+</details>
 
 ## Accept rules from other people
 
-A few lines of text can ask for more work than any machine can do. Put a limit on it. The limit counts steps, not time, so
-the same work is given up on every machine:
+A short condition can take a large amount of work to simplify. Wrap the operation in
+`limited` to give it a fixed step budget. The same input reaches the limit at the same
+step on every machine.
+
+<details>
+<summary><strong>Bound the work</strong> · Compare four pairs with forty</summary>
+
+With a budget of 10,000 steps, the smaller case finishes and the larger one stops.
 
 ```rust
 use tacet::{limited, Compare, Condition};
@@ -79,7 +104,9 @@ assert!(limited(10_000, || any(4)).is_some());
 assert!(limited(10_000, || any(40)).is_none());
 ```
 
-[Limits](docs/LIMITS.md) says what this bounds and what it does not.
+</details>
+
+See [Limits](docs/LIMITS.md) for the operations covered by the budget.
 
 ## What you can do
 
@@ -111,10 +138,10 @@ both at once. The [guide](docs/GUIDE.md) explains it in five minutes.
 | Only true-or-false variables, and very many | a binary decision diagram library, such as [OxiDD](https://github.com/OxiDD/oxidd) or [biodivine-lib-bdd](https://github.com/sybila/biodivine-lib-bdd) |
 | To check one rule at one state | plain Rust |
 
-A diagram can double with each variable where names that belong together sort far apart. A few hundred variables are fine in
-most programs; [the guide](docs/GUIDE.md#a-diagram-is-what-it-means) says how to name them.
+Variable order affects diagram size. A diagram can double with each variable when related
+names sort far apart. See [the naming guide](docs/GUIDE.md#a-diagram-is-what-it-means).
 
-## Speed
+## Performance
 
 | Operation | Median time |
 | :--- | ---: |
@@ -130,19 +157,9 @@ One run of `cargo bench --locked -p tacet --bench diagrams` on Windows, i9-13900
 [the record](docs/BENCHMARKS.md) compares versions. [Beside OxiDD](docs/OXIDD.md), Tacet is faster on large whole numbers and
 slower at building true-or-false diagrams.
 
-## Stability
+## Project
 
-Tacet is at 0.2 and in use in its author's programs. The interface may still change in a minor version, and the
-[changelog](CHANGELOG.md) says how to move.
+The workspace also includes `fx-hash`, the hasher Tacet uses internally.
 
-This repository also holds `fx-hash`, the small fast hasher Tacet uses.
-
-## Contributing
-
-Bug reports, questions and fixes are welcome. Read [CONTRIBUTING](CONTRIBUTING.md) and
-[what belongs here](docs/BOUNDARIES.md) before a larger change, and report a security issue [privately](SECURITY.md).
-The [roadmap](ROADMAP.md) says what may come next.
-
-## Licence
-
-[MIT](LICENSE)
+[Documentation](DECISIONS.md) · [Scope](docs/BOUNDARIES.md) · [Changelog](CHANGELOG.md) ·
+[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)

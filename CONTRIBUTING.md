@@ -8,6 +8,10 @@ Thank you for helping. Follow the [code of conduct](CODE_OF_CONDUCT.md), and rep
 Read [what belongs here](docs/BOUNDARIES.md) first: most of what one user needs belongs in that user. For anything larger
 than a fix, open an issue before you write it. [The rules](CLAUDE.md) hold for people and agents alike.
 
+For a wrong answer or panic, include the smallest Rust example with invented names, the commit,
+`rustc -V`, platform and features. For a slowdown, give `Diagram::size` and the timing method.
+Compare both versions in a real program as well as in isolation.
+
 ## Checks
 
 rustup installs the pinned Rust by itself. While working, run the narrow test: `cargo test -p tacet <words of its name>`.
